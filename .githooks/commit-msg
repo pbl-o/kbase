@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Rechaza commits sin prefijo [@NN]. Activar una vez: git config core.hooksPath .githooks
+msg=$(head -n1 "$1")
+case "$msg" in
+  Merge*|Revert*|fixup!*|squash!*) exit 0 ;;
+esac
+if ! printf '%s' "$msg" | grep -Eq '^\[@[0-9]{2,3}\] '; then
+  echo "Commit rechazado: el mensaje debe empezar con [@NN] (id de la spec), p. ej. '[@03] navegador con topes'." >&2
+  exit 1
+fi

@@ -1,0 +1,15 @@
+[project]
+name = "kb-beta-api"
+version = "0.0.0"
+requires-python = ">=3.12,<3.14"
+dependencies = []
+
+[dependency-groups]
+dev = []
+
+[tool.uv]
+required-version = ">=0.9.17"
+exclude-newer = "3 days"
+exclude-newer-package = {}
+no-build = true
+no-build-package = []

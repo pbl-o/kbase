@@ -1,0 +1,32 @@
+# Capa meta de Claude Code — Beta (v1.5)
+
+## Instalación (una vez)
+1. Copiar `CLAUDE.md`, `.claude/`, `.githooks/` y `docs/` a la raíz del repo `beta/`.
+2. `chmod +x .claude/hooks/*.sh .githooks/commit-msg`
+3. `git config core.hooksPath .githooks` (rechaza commits sin `[@NN]`, también los hechos a mano).
+4. En Claude Code: `/agents` debe listar 5 agentes y `/hooks` los 2 hooks; escribir `/` debe mostrar los 5 comandos.
+5. Planes existentes: renombrar a `docs/plans/NN-<slug>.md` (S0–S8 → 00–08) y agregar `Spec: @NN` en la cabecera.
+
+## Flujo por spec
+| Paso | Comando | Resultado |
+| --- | --- | --- |
+| 1 | `/spec-creator @new <necesidad>` | `docs/plans/NN-<slug>.md` en borrador + Trazabilidad planificada |
+| 2 | `/spec-reviewer @NN` | Veredicto; corregir con `/spec-creator @NN …` si hace falta |
+| 3 | Persona edita `Estado: aprobado` | Claude Code no puede hacerlo (hook) |
+| 4 | `/test-writer @NN` | Tests `test_NN_caX_…` que fallan por falta de implementación |
+| 5 | Implementar en la sesión principal | Código etiquetado `@NN CAx`; Trazabilidad → `hecho` |
+| 6 | `/eval-runner @NN` | Solo si toca navigator, coverage, answer, prompts o gateway |
+| 7 | `/code-reviewer @NN` | Sin bloqueantes → commit `[@NN] …` → `/clear` |
+
+## Qué hace cumplir cada pieza
+| Regla | Dónde se hace cumplir |
+| --- | --- |
+| Cada agente necesita `@NN` | Comando (antes de gastar tokens) y el propio agente |
+| Solo una persona aprueba planes | Hook `protect-sensitive.sh` |
+| Commits con `[@NN]` | Hook de Claude Code + `.githooks/commit-msg` |
+| Secretos y logs protegidos | Hook + `deny` en `settings.json` |
+| Formato y lint al editar | Hook `auto-format.sh` |
+| Trazabilidad completa | `spec-reviewer` (planificada) y `code-reviewer` (entregada) |
+
+## Requisito en el Makefile
+`make eval` debe aceptar `CHAIN=` y `SPEC=` y escribir `eval/results/<fecha>-<NN>-<cadena>.jsonl`.

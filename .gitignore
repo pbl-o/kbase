@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+logs/*
+!logs/.gitkeep
+api/.venv/
+node_modules/
+web/.next/
+eval/results/*
+!eval/results/.gitkeep
+/wiki
+.bootstrap/
+.ruff_cache/
+__pycache__/

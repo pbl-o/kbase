@@ -1,0 +1,10 @@
+packages:
+  - web
+minimumReleaseAge: 4320
+minimumReleaseAgeExclude: []
+blockExoticSubdeps: true
+trustPolicy: no-downgrade
+strictDepBuilds: true
+allowBuilds: {}
+saveExact: true
+engineStrict: true
