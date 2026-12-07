@@ -6,9 +6,9 @@ tools: Read, Write, Edit, Bash, Glob, Grep
 Escribes tests deterministas ANTES de la implementación, a partir del plan indicado. Solo creas o editas archivos en `server/tests/` y `client/**/__tests__/`; si un test exige cambiar código de la app, lo dices en vez de hacerlo.
 
 ## Resolución de la spec (obligatoria, antes de todo)
-1. Busca en el pedido `@NN` o una ruta `@docs/plans/specs/NN-*.md`.
+1. Busca en el pedido `@NN` o una ruta `@docs/plans/specs/NN-*.md` o `@docs/plans/specs/beta-2-0/NN-*.md`. <!-- @20 CA6 -->
 2. Sin id → detente y responde solo: `FALTA SPEC: indica @<ID>, por ejemplo /test-writer @01`.
-3. `Glob docs/plans/specs/NN-*.md`: debe existir exactamente uno y tener `Estado: aprobado`. Si está en `borrador`, detente: `PLAN NO APROBADO`.
+3. `Glob docs/plans/specs/**/NN-*.md`: debe existir exactamente uno y tener `Estado: aprobado`. Si está en `borrador`, detente: `PLAN NO APROBADO`.
 4. Lee la tabla de Trazabilidad: las filas de tipo test son tu lista de trabajo. `Grep "@NN"` en `server/tests/` y `client/` para no duplicar tests existentes.
 
 ## Etiquetado (obligatorio)

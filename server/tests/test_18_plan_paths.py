@@ -175,7 +175,7 @@ def test_18_ca3_metareadme_historical_note():
         for line in text.splitlines()
         if line.lstrip().startswith("|")
         and "/spec-creator" in line
-        and "docs/plans/specs/NN-<slug>.md" in line
+        and re.search(r"docs/plans/specs/(?:beta-2-0/)?NN-<slug>\.md", line)
     ]
     assert flow_rows
 
@@ -241,7 +241,10 @@ def test_18_ca5_specs_dir_single_constant():
     )
     assert len(assignments) == 1, assignments
     assert len(re.findall(r"^\s*SPECS_DIR\s*=", code, re.MULTILINE)) == 1
-    assert re.search(r're\.escape\(SPECS_DIR\)\s*\+\s*r?"/\[\^/\]\+\\\.md\$"', code)
+    assert re.search(
+        r're\.escape\(SPECS_DIR\)\s*\+\s*r?"/\(\?:\[\^/\]\+/\)\*\[\^/\]\+\\\.md\$"',
+        code,
+    )
 
     for line in code.splitlines():
         if "docs/plans/" not in line or re.match(r"^\s*SPECS_DIR\s*=", line):
@@ -304,27 +307,28 @@ def test_18_ca7_meta_layer_uses_specs_dir():
     """@18 CA7 agentes, comandos y CLAUDE.md nombran docs/plans/specs/."""
     for name in AGENT_NAMES:
         text = (AGENTS / f"{name}.md").read_text(encoding="utf-8")
-        assert "Glob docs/plans/specs/NN-*.md" in text, name
+        assert "Glob docs/plans/specs/**/NN-*.md" in text, name  # @20
 
     for name in COMMAND_NAMES:
         text = (COMMANDS / f"{name}.md").read_text(encoding="utf-8")
         assert "@docs/plans/specs/NN-*.md" in text, name
 
     writer = (AGENTS / "spec-writer.md").read_text(encoding="utf-8")
-    assert "Glob docs/plans/specs/[0-9]*-*.md" in writer
-    assert "docs/plans/specs/NN-<slug>.md" in writer
+    assert "Glob docs/plans/specs/**/[0-9]*-*.md" in writer  # @20
+    assert "docs/plans/specs/beta-2-0/NN-<slug>.md" in writer
 
     reviewer = (AGENTS / "spec-reviewer.md").read_text(encoding="utf-8")
-    assert re.search(r"PLAN: docs/plans/specs/NN-<slug>\.md", reviewer)
+    assert "PLAN: <ruta real" in reviewer  # @20
 
     claude = CLAUDE_MD.read_text(encoding="utf-8")
-    assert "docs/plans/specs/NN-<slug>.md" in section(claude, "Trazabilidad por spec")
+    plan_path = re.compile(r"docs/plans/specs/(?:beta-2-0/)?NN-<slug>\.md")  # @20
+    assert plan_path.search(section(claude, "Trazabilidad por spec"))
     rule1 = [
         line
         for line in section(claude, "Reglas para Claude Code").splitlines()
         if line.startswith("1.")
     ]
-    assert rule1 and "docs/plans/specs/NN-<slug>.md" in rule1[0], rule1
+    assert rule1 and plan_path.search(rule1[0]), rule1
     repo_map = [
         line
         for line in section(claude, "Mapa del repo").splitlines()

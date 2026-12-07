@@ -34,11 +34,12 @@ if path:
 if tool != "Read" and re.search(r"logs/(traces|gaps)\.jsonl$", path):
     block("logs/traces.jsonl y logs/gaps.jsonl solo los escribe la API.")
 
-# 3. Planes: "Estado: aprobado" solo lo pone una persona · @18 CA4 CA5
+# 3. Planes: "Estado: aprobado" solo lo pone una persona · @18 CA4 CA5 · @20 CA1 CA2 CA3
+# Cubre specs/ y sus subcarpetas de etapa (specs/beta-2-0/) a cualquier profundidad.
 # Único lugar donde vive la carpeta de planes: si se mueve, se cambia solo esta línea.
 SPECS_DIR = "docs/plans/specs"
 APPROVED = re.compile(r"Estado:\s*aprobado", re.I)
-if re.search(r"(^|/)" + re.escape(SPECS_DIR) + r"/[^/]+\.md$", path) and tool in ("Edit", "MultiEdit", "Write"):
+if re.search(r"(^|/)" + re.escape(SPECS_DIR) + r"/(?:[^/]+/)*[^/]+\.md$", path) and tool in ("Edit", "MultiEdit", "Write"):
     if tool == "Write":
         new = ti.get("content") or ""
         try:

@@ -660,7 +660,7 @@ def test_19_ca15_risks_updated():
         "sources:",
         "public/glosario.md",
         "../extras",
-        "@20",
+        "wiki como servicio",  # @20: antes "@20"
     ):
         assert pending in row, pending
 

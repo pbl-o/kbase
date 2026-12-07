@@ -1,5 +1,5 @@
 # Plan: @NN · Título breve
-<!-- Archivo: docs/plans/specs/NN-<slug>.md · Plantilla v1.3 -->
+<!-- Archivo: docs/plans/specs/beta-2-0/NN-<slug>.md · Plantilla v1.3 -->
 Spec: @NN · Estado: borrador | aprobado | hecho · Autor funcional: · Dev: · Fecha:
 
 ## 0. Contexto

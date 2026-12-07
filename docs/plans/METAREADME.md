@@ -10,7 +10,7 @@
 ## Flujo por spec
 | Paso | Comando | Resultado |
 | --- | --- | --- |
-| 1 | `/spec-creator @new <necesidad>` | `docs/plans/specs/NN-<slug>.md` en borrador + Trazabilidad planificada |
+| 1 | `/spec-creator @new <necesidad>` | `docs/plans/specs/beta-2-0/NN-<slug>.md` en borrador + Trazabilidad planificada |
 | 2 | `/spec-reviewer @NN` | Veredicto; corregir con `/spec-creator @NN …` si hace falta |
 | 3 | Persona edita `Estado: aprobado` | Claude Code no puede hacerlo (hook) |
 | 4 | `/test-writer @NN` | Tests `test_NN_caX_…` que fallan por falta de implementación |
@@ -27,6 +27,13 @@
 | Secretos y logs protegidos | Hook + `deny` en `settings.json` |
 | Formato y lint al editar | Hook `auto-format.sh` |
 | Trazabilidad completa | `spec-reviewer` (planificada) y `code-reviewer` (entregada) |
+
+## Carpetas de etapa
+<!-- @20 CA8 -->
+- Beta: los planes @01–@19 viven en `docs/plans/specs/` y no se mueven.
+- Beta 2.0: los planes nuevos viven en `docs/plans/specs/beta-2-0/`, desde @20.
+- La numeración es continua entre carpetas (no se reinicia), para que `[@NN]`, `grep "@NN"` y `test_NN_*` no choquen.
+- Los agentes buscan con `Glob docs/plans/specs/**/NN-*.md`, y el hook bloquea la aprobación en `specs/` a cualquier profundidad.
 
 ## Requisito en el Makefile
 `make eval` debe aceptar `CHAIN=` y `SPEC=` y escribir `eval/results/<fecha>-<NN>-<cadena>.jsonl`.

@@ -1,6 +1,6 @@
 # Wiki: unidad aparte de la app
 
-La app (`server/`) solo lee esta carpeta y nunca escribe en ella. Más adelante, `wiki/` pasa a un repo propio con un servicio HTTP de solo lectura (@20).
+La app (`server/`) solo lee esta carpeta y nunca escribe en ella. Más adelante, `wiki/` pasa a un repo propio con un servicio HTTP de solo lectura (wiki como servicio, próximo id libre).
 
 ## Estructura
 - `demo/`: wiki ficticia de razas de perros (@16). Es sintética y la usa la cadena `beta_free`. Se elige con `KB_WIKI_DIR=wiki/demo`.
