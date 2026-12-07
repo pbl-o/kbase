@@ -1,4 +1,4 @@
-// @17 Chat screen logic: derived view and send session (docs/plans/17-chat-screen-and-texts.md).
+// @17 Chat screen logic: derived view and send session (docs/plans/specs/17-chat-screen-and-texts.md).
 // Pure module: imports only from ./chat and types from ./uiTexts; no user-facing text here.
 import {
   checkQuestion,

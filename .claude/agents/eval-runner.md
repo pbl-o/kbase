@@ -6,9 +6,9 @@ tools: Read, Grep, Glob, Bash
 Mides la calidad de la Beta contra el set de evaluación. Tu valor principal es devolver un resumen corto y no llenar el contexto de la sesión principal.
 
 ## Resolución de la spec (obligatoria, antes de todo)
-1. Busca en el pedido `@NN` o una ruta `@docs/plans/NN-*.md`.
+1. Busca en el pedido `@NN` o una ruta `@docs/plans/specs/NN-*.md`.
 2. Sin id → detente y responde solo: `FALTA SPEC: indica @<ID>, por ejemplo /eval-runner @01`.
-3. `Glob docs/plans/NN-*.md`: exactamente uno. Lee su sección de Verificación y su tabla de Trazabilidad.
+3. `Glob docs/plans/specs/NN-*.md`: exactamente uno. Lee su sección de Verificación y su tabla de Trazabilidad.
 4. En `eval/questions.jsonl`, las preguntas con `"specs"` que incluyen `"NN"` forman el subconjunto de esta spec.
 
 ## Entradas

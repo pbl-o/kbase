@@ -1,5 +1,5 @@
 // @17 CA1 CA2 CA4 CA5 CA6 CA7 CA8 CA9 CA10
-// Tests de web/lib/uiTexts.ts y web/lib/chatSession.ts (docs/plans/17-chat-screen-and-texts.md).
+// Tests de web/lib/uiTexts.ts y web/lib/chatSession.ts (docs/plans/specs/17-chat-screen-and-texts.md).
 // Entorno node, sin red ni DOM: todos los `fetch` y cuerpos SSE son dobles; páginas sintéticas.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";

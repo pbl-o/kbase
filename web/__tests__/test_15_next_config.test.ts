@@ -1,4 +1,4 @@
-// @15 CA11 Tests de web/next.config.ts (docs/plans/15-app-wiring-beta-free.md). Sin red.
+// @15 CA11 Tests de web/next.config.ts (docs/plans/specs/15-app-wiring-beta-free.md). Sin red.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import nextConfig from "../next.config";
 

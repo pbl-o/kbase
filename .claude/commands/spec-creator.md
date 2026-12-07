@@ -4,6 +4,6 @@ argument-hint: @<NN>|@new <necesidad, ids de vacíos o de preguntas de evaluaci�
 ---
 Pedido: $ARGUMENTS
 
-1. Si el pedido no incluye un id de spec con forma `@NN` o `@new` (o una ruta `@docs/plans/NN-*.md`), no llames a ningún subagente: responde solo "FALTA SPEC: usa /spec-creator @<NN>|@new <necesidad, ids de vacíos o de preguntas de evaluación>".
+1. Si el pedido no incluye un id de spec con forma `@NN` o `@new` (o una ruta `@docs/plans/specs/NN-*.md`), no llames a ningún subagente: responde solo "FALTA SPEC: usa /spec-creator @<NN>|@new <necesidad, ids de vacíos o de preguntas de evaluación>".
 2. Si lo incluye, usa el subagente `spec-writer` pasándole el pedido completo, con el id tal cual.
 3. Muéstrame solo su resumen final. No empieces a implementar.

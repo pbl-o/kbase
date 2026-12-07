@@ -10,7 +10,7 @@
 - `api/main.py` endpoint `POST /chat/stream` · `api/gateway.py` + `api/chains.yaml` · `api/navigator.py` · `api/coverage.py` · `api/gaplog.py`
 - `prompts/` textos de prompt de la app (Markdown) · `messages/es-CL.yaml` textos que ve el usuario
 - `wiki/` contenido (solo lectura para la app) · `logs/` trazas y vacíos (solo los escribe la API)
-- `eval/` preguntas, línea base y resultados · `tests/` · `docs/plans/` planes por ticket
+- `eval/` preguntas, línea base y resultados · `tests/` · `docs/plans/` (`specs/NN-<slug>.md` planes por ticket, `METAREADME.md`, `_TEMPLATE.md`) · `docs/reports/` informes · `docs/RISKS.md` riesgos
 
 ## Contratos fijos (no cambiar sin un ticket)
 - Gateway: `call(tier, messages, tools=None, stream=False)`; `tier` ∈ `fast|smart`.
@@ -20,7 +20,7 @@
 - Identificadores y código en inglés; textos al usuario en español de Chile, siempre desde `messages/es-CL.yaml`.
 
 ## Trazabilidad por spec (@NN)
-- Cada plan tiene un id de dos dígitos: `docs/plans/NN-<slug>.md`, cabecera `Spec: @NN`.
+- Cada plan tiene un id de dos dígitos: `docs/plans/specs/NN-<slug>.md`, cabecera `Spec: @NN`.
 - Etiqueta `@NN CAx` en: funciones/endpoints (comentario o docstring), prompts (`<!-- @NN CAx -->`), claves de `messages/` (`# @NN CAx`), tests (`test_NN_caX_…`, docstring `@NN CAx`), preguntas de eval (`specs: ["NN"]`).
 - Commits: prefijo `[@NN]`. `grep -rn "@NN"` debe mostrar todo lo que entrega un plan.
 - Al implementar, actualizar la tabla de Trazabilidad del plan (planificado → hecho) antes del commit.
@@ -33,7 +33,7 @@
 - `make eval CHAIN=dev SPEC=NN` usa modelos reales y gasta tokens: solo vía `/eval-runner @NN` o si se pide.
 
 ## Reglas para Claude Code al desarrollar
-1. Tarea no trivial: el plan lo redacta `/spec-creator @new` en `docs/plans/NN-<slug>.md` con `docs/plans/_TEMPLATE.md`, y lo revisa `/spec-reviewer @NN`. No escribir código hasta que una persona cambie el estado a `aprobado`.
+1. Tarea no trivial: el plan lo redacta `/spec-creator @new` en `docs/plans/specs/NN-<slug>.md` con `docs/plans/_TEMPLATE.md`, y lo revisa `/spec-reviewer @NN`. No escribir código hasta que una persona cambie el estado a `aprobado`.
 2. Toda llamada a un modelo en el código de la app pasa por `api/gateway.py`. Nunca importar SDKs de proveedores fuera de `api/providers/`.
 3. Los tests nunca llaman a proveedores reales ni a la red; usan dobles del gateway y wikis sintéticas en `tmp_path`.
 4. La decisión responder / "sin respuesta" vive en `api/coverage.py`, no en un prompt.

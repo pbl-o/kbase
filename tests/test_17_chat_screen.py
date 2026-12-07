@@ -1,4 +1,4 @@
-"""Tests de @17: pantalla de chat y textos (docs/plans/17-chat-screen-and-texts.md).
+"""Tests de @17: pantalla de chat y textos (docs/plans/specs/17-chat-screen-and-texts.md).
 
 Solo leen archivos como texto, JSON o YAML; no ejecutan pnpm, node, make ni la red.
 No fijan el valor exacto de los textos de messages/es-CL.yaml.

@@ -1,4 +1,4 @@
-// @17 Screen texts loaded from messages/es-CL.yaml (docs/plans/17-chat-screen-and-texts.md).
+// @17 Screen texts loaded from messages/es-CL.yaml (docs/plans/specs/17-chat-screen-and-texts.md).
 // Pure module: no imports, no I/O. The server page reads the file and passes its text here.
 
 // @17 CA1 CA2

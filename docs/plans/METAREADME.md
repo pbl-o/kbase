@@ -10,7 +10,7 @@
 ## Flujo por spec
 | Paso | Comando | Resultado |
 | --- | --- | --- |
-| 1 | `/spec-creator @new <necesidad>` | `docs/plans/NN-<slug>.md` en borrador + Trazabilidad planificada |
+| 1 | `/spec-creator @new <necesidad>` | `docs/plans/specs/NN-<slug>.md` en borrador + Trazabilidad planificada |
 | 2 | `/spec-reviewer @NN` | Veredicto; corregir con `/spec-creator @NN …` si hace falta |
 | 3 | Persona edita `Estado: aprobado` | Claude Code no puede hacerlo (hook) |
 | 4 | `/test-writer @NN` | Tests `test_NN_caX_…` que fallan por falta de implementación |
@@ -30,3 +30,13 @@
 
 ## Requisito en el Makefile
 `make eval` debe aceptar `CHAIN=` y `SPEC=` y escribir `eval/results/<fecha>-<NN>-<cadena>.jsonl`.
+
+## Nota histórica de rutas
+Desde @18 (2026-12-07) los planes viven en `docs/plans/specs/`. Los textos de @01–@17 no se reescribieron y siguen citando las rutas viejas:
+
+| Ruta vieja | Ruta nueva |
+| --- | --- |
+| `docs/plans/NN-<slug>.md` | `docs/plans/specs/NN-<slug>.md` |
+| `docs/META-README.md` | `docs/plans/METAREADME.md` |
+
+La regla "solo una persona aprueba" del hook `protect-sensitive.sh` cubre `SPECS_DIR = "docs/plans/specs"`. Si la carpeta se mueve, se cambia solo esa constante.

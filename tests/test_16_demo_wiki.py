@@ -1,6 +1,6 @@
 """@16 CA1-CA6 tests for the demo wiki and the widened synthetic-wiki guard.
 
-Plan: docs/plans/16-demo-wiki-beta.md. No network: the gemini_free factory is
+Plan: docs/plans/specs/16-demo-wiki-beta.md. No network: the gemini_free factory is
 a double injected through `provider_factories`. CA1-CA3 build synthetic roots
 in tmp_path (copies of `tests/fixtures/wiki`); CA5/CA6 read `<repo>/demo/wiki`
 (fictitious data, read-only). Modules under test are imported inside each test.
