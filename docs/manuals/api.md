@@ -1,0 +1,116 @@
+# Manual de la API
+
+Manual vivo (antes `docs/reports/2026-12-07-api-manual.md`). Describe la API tal como está en `main` y traza las rutas y funcionalidades planificadas. Cómo se mantiene: sección 10.
+
+## 1. Componentes (`server/`)
+
+| Módulo | Responsabilidad | Símbolos clave |
+| --- | --- | --- |
+| `server/main.py` | App FastAPI y ruta `POST /chat/stream`. Responde 503 sin servicio y 422 con pregunta inválida. | `create_app`, `app` |
+| `server/bootstrap.py` | Arma las piezas reales desde `os.environ` y aplica el guard de la regla 8. | `build_components`, `build_service`, `BootstrapError`, `BOOTSTRAP_CODES`, `SYNTHETIC_WIKI_DIRS` |
+| `server/config.py` | Resuelve las rutas desde las variables `KB_*`. | `load_settings`, `Settings` |
+| `server/gateway.py` + `server/chains.yaml` | Cadenas y failover; es el único punto de llamada a modelos. | `load_chains`, `Gateway.call`, `RESTART`, `GatewayUnavailable` |
+| `server/providers/base.py` | Errores de proveedor y reglas de failover. | `ProviderError` y subclases, `retry_reason`, `failure_reason`, `Provider` |
+| `server/providers/gemini.py` | Adaptador REST de Gemini sobre httpx. | `GeminiProvider` |
+| `server/wiki_tools.py` | Lectura de la wiki: índice, listado, páginas. | `WikiReader`, `Page`, `PAGE_ID_RE` |
+| `server/navigator.py` | `retrieve()` en 2 pasos (select, assess). | `Navigator`, `MAX_PAGES`, `NAV_TIER` |
+| `server/coverage.py` | Decisión responder / `no_answer` y validación de citas. | `classify_coverage`, `decide`, `validate_citations` |
+| `server/answer.py` | Respuesta con citas, en stream. | `Answerer`, `AnswerStream`, `ANSWER_TIER` |
+| `server/chat.py` | Orquesta una pregunta en eventos SSE y escribe los logs. | `ChatService.events`, `format_sse`, `validate_question` |
+| `server/gaplog.py` | `server/logs/traces.jsonl` y `server/logs/gaps.jsonl` (solo metadatos). | `LogWriter.record_trace`, `LogWriter.record_gap`, `ACCESS_ID_RE` |
+| `server/messages.py` | Catálogo de textos `server/messages/es-CL.yaml`. | `load_messages`, `MessageCatalog` |
+| `server/eval_harness.py` | Evaluación (`make eval CHAIN= SPEC=`), resultados en `server/eval/results/`. | — |
+
+Recursos que pertenecen a `server/`: `server/prompts/`, `server/messages/`, `server/eval/`, `server/logs/` y `server/tests/` (pytest con la wiki sintética `server/tests/fixtures/wiki`). La wiki que se consulta vive aparte, en `wiki/` (ver `wiki/README.md`).
+
+## 2. Variables de entorno
+- `KB_CHAIN`: cadena de `server/chains.yaml`. Por defecto `beta_free`.
+- `GEMINI_API_KEY`: llave del adaptador `gemini_free` (`ADAPTERS` en `bootstrap.py`). Sin ella, el arranque falla con `missing_api_key`.
+- Rutas (las relativas se resuelven contra `KB_ROOT`, la raíz del repo):
+  - `KB_ROOT`: raíz del repo. Si es relativa, se resuelve contra el directorio actual (R-04-R3).
+  - `KB_WIKI_DIR`: wiki que se consulta. Por defecto `server/tests/fixtures/wiki`; para la demo, `wiki/demo`.
+  - `KB_LOGS_DIR`: por defecto `server/logs`.
+  - `KB_MESSAGES_PATH`: por defecto `server/messages/es-CL.yaml`.
+- `KB_API_URL` (client): destino del rewrite de `client/next.config.ts`. Por defecto `http://localhost:8000`.
+
+> **Rutas viejas en `.env`:** un `.env` escrito antes de @19 puede traer `KB_LOGS_DIR=logs` o `KB_WIKI_DIR=demo/wiki`, que ya no existen. Bórralas, o cámbialas a `server/logs` y `wiki/demo` (R-env-stale en `docs/RISKS.md`).
+
+## 3. Cómo levantarla
+API, en una terminal:
+```bash
+cd server
+set -a; . ../.env; set +a                     # carga GEMINI_API_KEY; lo corre una persona
+KB_WIKI_DIR=wiki/demo uv run --with uvicorn uvicorn main:app --port 8000
+```
+- `uvicorn` no está en las dependencias (R-uvicorn). `--with` lo trae solo para esa corrida.
+- La API lee el entorno **una sola vez, al arrancar**: si cambias `.env`, reiníciala.
+- La meta es que los agentes puedan levantarla sin ver la llave, con un target de make que inyecte los secretos dentro de la receta (ver `docs/reports/2026-12-07-secretos-estrategia.md`).
+
+Client, en otra terminal:
+```bash
+cd client
+pnpm dev
+```
+Se corre desde `client/`, porque la página lee `../server/messages/es-CL.yaml`.
+
+## 4. Cómo revisarla
+- `make test`: pytest (`server/tests`) y Vitest (`client/`), sin red y con el LLM simulado (`server/tests/fakes.py`).
+- `make lint`: ruff, prettier, tsc.
+- Prueba manual del stream:
+  ```bash
+  curl -N -X POST localhost:8000/chat/stream -H 'content-type: application/json' \
+       -d '{"question":"¿Cuánto pesa un beagle?"}'
+  ```
+  Cada evento llega como `event: <nombre>` + `data: <json>` + línea en blanco (`format_sse`).
+
+## 5. Señales de buen funcionamiento
+- **Al arrancar,** no aparece ninguna línea `bootstrap_failed`; aparece `Uvicorn running on …`.
+- **Con respuesta:** `status{retrieving}` → `status{answering}` → `token`… → `sources{pages}` → `done{coverage}`.
+- **Sin cobertura:** `status{retrieving}` → `token` con el mensaje fijo → `sources{pages:[]}` → `done{coverage:"none"}`, y se escribe una fila en `server/logs/gaps.jsonl`.
+- **`restart` a mitad del stream:** un proveedor falló después de emitir tokens y el siguiente regeneró la respuesta. Es normal en `beta_free`.
+
+## 6. Diagnóstico de fallas
+Un 503 `{"error":"chat_unavailable"}` significa que el arranque falló. El log de la API dice `bootstrap_failed code=<código>`:
+
+| Código | Causa habitual | Arreglo |
+| --- | --- | --- |
+| `missing_api_key` | `GEMINI_API_KEY` no llegó al proceso. | Cárgala en la misma terminal y reinicia. Para comprobarla sin mostrarla: `[ -n "$GEMINI_API_KEY" ] && echo ok`. |
+| `free_chain_requires_synthetic_wiki` | `KB_WIKI_DIR` apunta a una wiki no sintética (`wiki/official`, una ruta vieja como `demo/wiki`, o un symlink). | Usa `wiki/demo` o quita la variable. |
+| `logs_unavailable` | La carpeta de logs no existe o no se puede escribir. Suele ser un `KB_LOGS_DIR=logs` viejo en `.env`. | Borra la variable (el valor por defecto es `server/logs`). |
+| `wiki_unavailable` | La carpeta de la wiki no existe. | Revisa `KB_WIKI_DIR`. |
+| `messages_invalid` / `prompts_unavailable` / `chains_invalid` / `chain_unknown` / `provider_without_adapter` | Textos, prompts o cadenas mal formados, o un `KB_CHAIN` inexistente. | Corre `make test`: los tests de @04, @08, @11 y @15 señalan el archivo. |
+
+Otras fallas:
+- **422** `invalid_question` o `question_too_long`: pregunta vacía, mal formada o de más de 1000 caracteres.
+- **Evento `error`:** muestra el texto fijo `chat_error`. La causa queda codificada en la traza (`retrieve_*`, `answer_*`, `message_unavailable`, `invalid_result`, `internal_error`, `client_disconnected`).
+- **Advertencia de `uv` sobre `VIRTUAL_ENV`:** la shell tiene un `.venv` viejo activo. `deactivate` o una terminal nueva.
+
+## 7. Estrategia de fetch
+1. **Select** (`fast`): el modelo ve `_index.md` y el catálogo y elige ids. Solo se aceptan ids conocidos que cumplan `PAGE_ID_RE`, hasta `MAX_PAGES=3`.
+2. **Assess** (`fast`): el modelo ve esas páginas y devuelve `covered_by` y `missing`. `classify_coverage` decide `full`, `partial` o `none` en código.
+3. **Answer** (`smart`, stream): `server/prompts/answer.md` obliga a citar con `[[p:id]]`, y `validate_citations` rechaza citas a páginas no leídas.
+4. **Failover:** en `dev` (`transient`) solo se cambia de proveedor con timeout, 429 o 5xx. En `beta_free` (`any`) se cambia ante cualquier error de proveedor.
+
+## 8. Rate y tokens
+- Son 3 llamadas por pregunta respondida. En `beta_free` van todas al mismo proyecto de Gemini, así que el RPM del free tier limita a pocas preguntas por minuto, y un 429 de cuota afecta a toda la cadena (R-free-quota).
+- Los tokens no se cuentan: el adaptador no lee `usageMetadata` y la traza guarda `provider=None` (R-trace-provider).
+- No hay rate limit por IP. Solo existe el tope de 1000 caracteres por pregunta.
+
+## 9. Rutas y funcionalidades futuras
+Se actualiza cuando una spec se aprueba (`planificado`) y cuando se implementa (`hecho`). Los ids `@21+` se asignan al crear cada spec en `docs/plans/specs/beta-2-0/`. Diseño en `docs/reports/2026-12-07-plan-sesiones-roles.md`.
+
+| Ruta / módulo | Qué hará | Spec | Estado |
+| --- | --- | --- | --- |
+| `make api-dev` / `make web-dev` | Levantar la API y el client inyectando secretos dentro de la receta. | secretos etapa 1 | idea |
+| `server/` repositorio + migraciones SQL (Postgres) | Usuarios, roles, sesiones y eventos de auditoría detrás de un protocolo (doble en memoria para tests). | Postgres + repositorio | idea |
+| `POST /v1/auth/login`, `POST /v1/auth/logout`, `GET /v1/me` | Sesión por cookie `HttpOnly; Secure; SameSite=Lax`, rotación de id al iniciar sesión, CSRF. | login y sesiones | idea |
+| `require_role("admin")` · `GET /v1/admin/traces` · `GET /v1/admin/retrieval/coverage` | Auditoría del tráfico (solo metadatos) y backlog de vacíos para el Admin. | roles y auditoría | idea |
+| `ChatService.events(question, access_id=…)` | `access_id` opaco por usuario en las trazas (hoy `None` en `server/main.py`). | login y sesiones | idea |
+| CLI de alta de usuarios (`create-user --role admin\|user`) | Alta del primer Admin, por terminal y con la contraseña pedida por prompt. | CLI de Admin | idea |
+| `WikiSource` (FS → HTTP) | La wiki como servicio de solo lectura. | wiki como servicio | idea |
+| Proveedor, modelo y tokens en las trazas · timeouts por capas · circuit breaker | Refactor del gateway. | refactor API | idea |
+
+## 10. Cómo mantener este manual
+- Toda spec que agregue o cambie un endpoint, un módulo de `server/`, una variable `KB_*` o un código de `BOOTSTRAP_CODES` actualiza este archivo en el mismo commit, incluida la tabla de la sección 9.
+- La fila de Trazabilidad de esa spec incluye `docs/manuals/api.md`, y `/code-reviewer @NN` lo revisa.
+- Los comandos y nombres de este manual se verifican contra el código (`grep`) antes del commit.

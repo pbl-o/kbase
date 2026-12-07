@@ -3,7 +3,7 @@
 Es para el LLM que diseñó el plan original (`../extras/KB_Assistant_Master_Document_EN.pdf`, secciones 1, 1.1 y 1.2) y sirve para rediseñar los pasos siguientes. Las rutas son las del repo actual, tras @19.
 
 Para el detalle:
-- **Cómo funciona hoy:** `docs/reports/2026-12-07-beta-estado.md` y `docs/reports/2026-12-07-api-manual.md`.
+- **Cómo funciona hoy:** `docs/reports/2026-12-07-beta-estado.md` y `docs/manuals/api.md`.
 - **Secretos:** `docs/reports/2026-12-07-secretos-entorno.md`.
 - **Riesgos:** `docs/RISKS.md`.
 
@@ -82,6 +82,13 @@ Hay un commit por spec en git, de `[@00]` a `[@19]`, sin push. Corren 625 tests 
 5. **Navegador:** mantener select + assess o volver al bucle de herramientas del maestro, según lo que muestre el set de eval.
 
 ## 5. Hoja de ruta propuesta
+> **Actualización (2026-12-07, más tarde):** la persona reordenó la hoja de ruta y abrió la **Beta 2.0**.
+> - Specs en `docs/plans/specs/beta-2-0/`, desde @20.
+> - Postgres ya, sesiones con Admin y User, secretos "usar sin ver".
+> - Orden vigente: GitHub + Actions y secretos (etapas 1–3) → @20 cambio de etapa en `CLAUDE.md` → sesiones y roles (@21–@26) → wiki como servicio (próximo id libre) → refactor, contenedores y endurecimiento → registro.
+> - Detalle en `docs/reports/2026-12-07-plan-sesiones-roles.md`, `docs/reports/2026-12-07-secretos-estrategia.md` y `docs/manuals/github-actions.md`.
+> - La lista de abajo queda como la propuesta original.
+
 Cada paso va con su propia spec `@NN`, aprobada por una persona.
 1. **@20 Wiki como servicio:**
    - Protocolo `WikiSource` en el server: sistema de archivos hoy, cliente HTTP después.

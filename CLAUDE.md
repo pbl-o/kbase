@@ -12,7 +12,7 @@
 - `server/prompts/` textos de prompt de la app (Markdown) · `server/messages/es-CL.yaml` textos que ve el usuario
 - `server/logs/` trazas y vacíos (solo los escribe la API) · `server/eval/` preguntas, línea base y resultados · `server/tests/` pytest y wiki sintética (`server/tests/fixtures/wiki`)
 - `wiki/` contenido, solo lectura para la app: `wiki/demo/` (ficticia), `wiki/demo-source/`, `wiki/official/` (local, no versionada; ver `wiki/README.md`)
-- `docs/plans/` (`specs/NN-<slug>.md` planes por ticket, `METAREADME.md`, `_TEMPLATE.md`) · `docs/reports/` informes · `docs/RISKS.md` riesgos
+- `docs/plans/` (`specs/NN-<slug>.md` planes por ticket, `METAREADME.md`, `_TEMPLATE.md`) · `docs/manuals/` manuales vivos (API, GitHub Actions) · `docs/reports/` informes fechados · `docs/RISKS.md` riesgos
 
 ## Contratos fijos (no cambiar sin un ticket)
 - Gateway: `call(tier, messages, tools=None, stream=False)`; `tier` ∈ `fast|smart`.
