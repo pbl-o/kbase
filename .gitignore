@@ -12,3 +12,6 @@ eval/results/*
 .bootstrap/
 .ruff_cache/
 __pycache__/
+# @02 CA7
+web/next-env.d.ts
+*.tsbuildinfo
