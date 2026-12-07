@@ -1,1 +1,44 @@
 # Textos al usuario. Los redacta el dueño de la KB; cada clave lleva "# @NN CAx".
+
+# @04 CA7
+no_answer: ''
+
+# placeholder: lo reemplaza el dueño de la KB; fusionar con no_answer en un refactor posterior
+# @10 CA9
+no_answer_placeholder: "No hay respuesta en la base para tu pregunta"
+
+# placeholder: lo reemplaza el dueño de la KB
+# @10 CA2 CA9
+partial_notice: "La base cubre solo parte de tu pregunta; la respuesta puede estar incompleta."
+
+# provisorio ("de momento"): lo reemplaza el dueño de la KB
+# @12 CA6 CA9
+chat_error: "hubo un error durante tu experiencia"
+
+# @12 CA1 CA9
+question_too_long: "tope de caracteres superado"
+
+# provisorio ("de momento"): lo reemplaza el dueño de la KB
+# @17 CA3 CA11
+chat_question_label: "Tu pregunta"
+
+# @17 CA3 CA11
+chat_send_button: "Enviar"
+
+# @17 CA3 CA4
+chat_thinking: "Pensando…"
+
+# @17 CA3 CA4
+chat_incomplete_notice: "La respuesta quedó incompleta."
+
+# @17 CA3 CA4 CA7
+chat_question_empty: "Escribe una pregunta antes de enviar."
+
+# @17 CA3 CA5 CA8
+chat_question_invalid: "No pudimos leer tu pregunta. Revísala e inténtalo de nuevo."
+
+# @17 CA3 CA5 CA8
+chat_service_unavailable: "El asistente no está disponible en este momento."
+
+# @17 CA3 CA5 CA8
+chat_connection_failed: "Se perdió la conexión. Inténtalo de nuevo."
