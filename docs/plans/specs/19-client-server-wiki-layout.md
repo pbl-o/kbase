@@ -172,47 +172,50 @@ ninguna
 ## 4. Trazabilidad
 | Tipo | Ruta | Símbolo / clave / test | CA | Estado |
 | --- | --- | --- | --- | --- |
-| código | `server/config.py` | `load_settings()` defaults (`# @19 CA3`) | CA3 | planificado |
-| código | `server/eval_harness.py` | `eval_dir` (`# @19 CA3`) | CA3 | planificado |
-| código | `server/bootstrap.py` | `SYNTHETIC_WIKI_DIRS` (`# @19 CA4`) | CA4 | planificado |
-| código | `server/gateway.py` | docstring de módulo | CA2 | planificado |
-| código | `client/app/page.tsx` | ruta de `es-CL.yaml` (`// @19 CA8`) | CA8 | planificado |
-| código | `client/lib/uiTexts.ts`, `client/lib/chatSession.ts` | comentarios | CA2 | planificado |
-| config | `server/pyproject.toml` | sin cambios (`pythonpath = ["."]`, `exclude-newer-package`, `no-build-package`) | CA7 CA11 | planificado |
-| config | `Makefile` | `test`, `lint`, `eval` (`# @19 CA7`) | CA1 CA7 | planificado |
-| config | `.github/workflows/ci.yml` | `working-directory: server` | CA7 | planificado |
-| config | `pnpm-workspace.yaml` | `packages` | CA7 | planificado |
-| config | `pnpm-lock.yaml` | importer `client` | CA12 | planificado |
-| config | `.gitignore` | líneas que salen y entran de CA6 | CA6 | planificado |
-| config | `.claude/settings.json` | `Read(./server/logs/traces.jsonl)` (persona) | CA13 | planificado |
-| meta | `.claude/hooks/protect-sensitive.sh` | sin cambios (regla de logs) | CA10 | planificado |
-| meta | `.claude/hooks/auto-format.sh` | ruta de prettier | CA9 | planificado |
-| meta | `.claude/agents/*.md` (5), `.claude/commands/*.md` (revisados), `.claude/skills/*/SKILL.md` (2) | carpetas `server/`, `client/`, `wiki/official/` | CA9 | planificado |
-| meta | `CLAUDE.md` | mapa del repo, reglas 2, 4, 6 | CA9 | planificado |
-| doc | `docs/plans/_TEMPLATE.md` | rutas de ejemplo | CA2 | planificado |
-| doc | `docs/reports/2026-12-07-settings-proposal.md` | propuesta exacta del `deny` | CA13 | planificado |
-| doc | `docs/RISKS.md` | R-logs-mv, R-paths, R-04-R2 | CA15 | planificado |
-| wiki | `wiki/demo/`, `wiki/demo-source/`, `wiki/official/.gitkeep` | movimientos y carpeta local | CA5 CA6 | planificado |
-| wiki | `wiki/README.md` | contrato de la wiki | CA14 | planificado |
-| test | `server/tests/test_19_repo_layout.py` | `test_19_ca2_no_old_paths_in_scanned_files` | CA2 | planificado |
-| test | `server/tests/test_19_repo_layout.py` | `test_19_ca3_settings_defaults_under_server`, `test_19_ca3_eval_dir_under_server` | CA3 | planificado |
-| test | `server/tests/test_19_repo_layout.py` | `test_19_ca4_beta_free_default_fixture`, `test_19_ca4_beta_free_wiki_demo`, `test_19_ca4_beta_free_rejects_wiki_official`, `test_19_ca4_synthetic_dirs` | CA4 | planificado |
-| test | `server/tests/test_19_repo_layout.py` | `test_19_ca5_wiki_unit_layout`, `test_19_ca5_no_root_demo_nor_wiki_symlink` | CA5 | planificado |
-| test | `server/tests/test_19_repo_layout.py` | `test_19_ca6_gitignore_lines` | CA6 | planificado |
-| test | `server/tests/test_19_repo_layout.py` | `test_19_ca7_makefile_ci_workspace_pyproject` | CA7 | planificado |
-| test | `server/tests/test_19_repo_layout.py` | `test_19_ca9_meta_layer_paths` | CA9 | planificado |
-| test | `server/tests/test_19_repo_layout.py` | `test_19_ca10_hook_still_protects_server_logs` | CA10 | planificado |
-| test | `server/tests/test_19_repo_layout.py` | `test_19_ca11_messages_module_wins_over_folder` | CA11 | planificado |
-| test | `server/tests/test_19_repo_layout.py` | `test_19_ca13_settings_deny_points_to_server_logs` | CA13 | planificado |
-| test | `server/tests/test_19_repo_layout.py` | `test_19_ca14_wiki_readme_sections` | CA14 | planificado |
-| test | `server/tests/test_19_repo_layout.py` | `test_19_ca15_risks_updated` | CA15 | planificado |
-| test | `server/tests/test_01…test_18*.py` (ajuste) | rutas `parents[2]` y layout nuevo; asserts de recetas (@01 CA4, @02, @03, @07 CA15, @13 CA14) y defaults (@04 CA1, @16 CA3 CA4) | CA1 CA3 CA7 | planificado |
-| test | `client/lib/__tests__/test_17_chat_screen.test.ts` (ajuste) | lector del YAML real | CA8 | planificado |
-| test | `client/__tests__/test_15_next_config.test.ts`, `client/lib/__tests__/test_13_chat.test.ts` (ajuste) | comentarios | CA2 | planificado |
-| verificación | comando | `make lint`, `make test` (pasados y skipped vs. base tras @18: pytest _, Vitest _) | CA1 | planificado |
-| verificación | comando | `pnpm install --frozen-lockfile --offline` + `git diff pnpm-lock.yaml` | CA12 | planificado |
-| verificación | manual | `git ls-files wiki/official` | CA6 | planificado |
-| verificación | manual | `git log -1`, `git show -M --name-status HEAD`, `git log --follow server/config.py` | CA16 | planificado |
+| código | `server/config.py` | `load_settings()` defaults (`# @19 CA3`) | CA3 | hecho |
+| código | `server/eval_harness.py` | `eval_dir` (`# @19 CA3`) | CA3 | hecho |
+| código | `server/bootstrap.py` | `SYNTHETIC_WIKI_DIRS` (`# @19 CA4`) | CA4 | hecho |
+| código | `server/gateway.py` | docstring de módulo | CA2 | hecho |
+| código | `client/app/page.tsx` | ruta de `es-CL.yaml` (`// @19 CA8`) | CA8 | hecho |
+| código | `client/lib/uiTexts.ts`, `client/lib/chatSession.ts` | comentarios | CA2 | hecho |
+| config | `server/pyproject.toml` | sin cambios (`pythonpath = ["."]`, `exclude-newer-package`, `no-build-package`) | CA7 CA11 | hecho |
+| config | `Makefile` | `test`, `lint`, `eval` (`# @19 CA7`) | CA1 CA7 | hecho |
+| config | `.github/workflows/ci.yml` | `working-directory: server` | CA7 | hecho |
+| config | `pnpm-workspace.yaml` | `packages` | CA7 | hecho |
+| config | `pnpm-lock.yaml` | importer `client` | CA12 | hecho |
+| config | `.gitignore` | líneas que salen y entran de CA6 | CA6 | hecho |
+| config | `.claude/settings.json` | `Read(./server/logs/traces.jsonl)` (persona) | CA13 | hecho (aplicado por la persona) |
+| meta | `.claude/hooks/protect-sensitive.sh` | sin cambios (regla de logs) | CA10 | hecho |
+| meta | `.claude/hooks/auto-format.sh` | ruta de prettier | CA9 | hecho |
+| meta | `.claude/agents/*.md` (5), `.claude/commands/*.md` (revisados), `.claude/skills/*/SKILL.md` (2) | carpetas `server/`, `client/`, `wiki/official/` | CA9 | hecho |
+| meta | `CLAUDE.md` | mapa del repo, reglas 2, 4, 6 | CA9 | hecho |
+| doc | `docs/plans/_TEMPLATE.md` | rutas de ejemplo | CA2 | hecho |
+| doc | `docs/reports/2026-12-07-settings-proposal.md` | propuesta exacta del `deny` | CA13 | hecho |
+| doc | `docs/RISKS.md` | R-logs-mv, R-paths, R-04-R2 | CA15 | hecho |
+| wiki | `wiki/demo/`, `wiki/demo-source/`, `wiki/official/.gitkeep` | movimientos y carpeta local | CA5 CA6 | hecho |
+| wiki | `wiki/README.md` | contrato de la wiki | CA14 | hecho |
+| test | `server/tests/test_19_repo_layout.py` | `test_19_ca2_no_old_paths_in_scanned_files` | CA2 | hecho |
+| test | `server/tests/test_19_repo_layout.py` | `test_19_ca3_settings_defaults_under_server`, `test_19_ca3_eval_dir_under_server` | CA3 | hecho |
+| test | `server/tests/test_19_repo_layout.py` | `test_19_ca4_beta_free_default_fixture`, `test_19_ca4_beta_free_wiki_demo`, `test_19_ca4_beta_free_rejects_wiki_official`, `test_19_ca4_synthetic_dirs` | CA4 | hecho |
+| test | `server/tests/test_19_repo_layout.py` | `test_19_ca5_wiki_unit_layout`, `test_19_ca5_no_root_demo_nor_wiki_symlink` | CA5 | hecho |
+| test | `server/tests/test_19_repo_layout.py` | `test_19_ca6_gitignore_lines` | CA6 | hecho |
+| test | `server/tests/test_19_repo_layout.py` | `test_19_ca7_makefile_ci_workspace_pyproject` | CA7 | hecho |
+| test | `server/tests/test_19_repo_layout.py` | `test_19_ca9_meta_layer_paths` | CA9 | hecho |
+| test | `server/tests/test_19_repo_layout.py` | `test_19_ca10_hook_still_protects_server_logs` | CA10 | hecho |
+| test | `server/tests/test_19_repo_layout.py` | `test_19_ca11_messages_module_wins_over_folder` | CA11 | hecho |
+| test | `server/tests/test_19_repo_layout.py` | `test_19_ca13_settings_deny_points_to_server_logs` | CA13 | hecho |
+| test | `server/tests/test_19_repo_layout.py` | `test_19_ca13_settings_proposal_report` | CA13 | hecho |
+| test | `server/tests/test_19_repo_layout.py` | `test_19_ca8_page_and_vitest_read_server_messages` | CA8 | hecho |
+| test | `server/tests/test_14_gemini_provider.py` (ajuste) | `test_14_ca4_test_05_suite_untouched`: ruta `server/tests/…`, "versionado" = presente en HEAD | CA1 | hecho |
+| test | `server/tests/test_19_repo_layout.py` | `test_19_ca14_wiki_readme_sections` | CA14 | hecho |
+| test | `server/tests/test_19_repo_layout.py` | `test_19_ca15_risks_updated` | CA15 | hecho |
+| test | `server/tests/test_01…test_18*.py` (ajuste) | rutas `parents[2]` y layout nuevo; asserts de recetas (@01 CA4, @02, @03, @07 CA15, @13 CA14) y defaults (@04 CA1, @16 CA3 CA4) | CA1 CA3 CA7 | hecho |
+| test | `client/lib/__tests__/test_17_chat_screen.test.ts` (ajuste) | lector del YAML real | CA8 | hecho |
+| test | `client/__tests__/test_15_next_config.test.ts`, `client/lib/__tests__/test_13_chat.test.ts` (ajuste) | comentarios | CA2 | hecho |
+| verificación | comando | `make lint`, `make test` (base tras @18: pytest 603 + 0 skipped, Vitest 92 + 0 skipped → tras el commit @19: pytest 625 + 0 skipped, Vitest 92 + 0 skipped; antes del commit `test_14_ca4` se omitía porque `server/tests/test_05_gateway.py` aún no estaba en HEAD) | CA1 | hecho |
+| verificación | comando | `pnpm install --frozen-lockfile --prefer-offline` (decisión de la persona: `--offline` falló con `ERR_PNPM_NO_OFFLINE_META` por la metadata de `@next/swc-linux-x64-musl` ausente en caché) + `git diff pnpm-lock.yaml` (solo `web:` → `client:`) | CA12 | hecho |
+| verificación | manual | `git ls-files wiki/official` | CA6 | hecho (solo `.gitkeep`) |
+| verificación | manual | `git log -1`, `git show -M --name-status HEAD`, `git log --follow server/config.py` | CA16 | hecho (100 renombres; en `wiki/official/` solo `.gitkeep`; historia desde @04) |
 
 ## 5. Preguntas abiertas
 - Ninguna (decisiones D-a, D-b, D-c, D-d, P2, P4, P5 y de las dos revisiones incorporadas, 2026-12-07).

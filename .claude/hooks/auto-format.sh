@@ -20,9 +20,9 @@ case "$FILE_PATH" in
     fi
     ;;
   *.ts|*.tsx|*.js|*.jsx|*.css|*.json)
-    PRETTIER="$ROOT/web/node_modules/.bin/prettier"
-    if [[ "$FILE_PATH" == *"/web/"* || "$FILE_PATH" == web/* ]] && [[ -x "$PRETTIER" ]]; then
-      (cd "$ROOT/web" && "$PRETTIER" --write --log-level warn "$FILE_PATH") || true
+    PRETTIER="$ROOT/client/node_modules/.bin/prettier"
+    if [[ "$FILE_PATH" == *"/client/"* || "$FILE_PATH" == client/* ]] && [[ -x "$PRETTIER" ]]; then
+      (cd "$ROOT/client" && "$PRETTIER" --write --log-level warn "$FILE_PATH") || true
     fi
     ;;
 esac

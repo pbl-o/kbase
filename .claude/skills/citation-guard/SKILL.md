@@ -1,6 +1,6 @@
 ---
 name: citation-guard
-description: Usar al crear o editar prompts de respuesta (prompts/), api/coverage.py, api/navigator.py o el cierre del stream SSE, para que cada respuesta de la app cite solo páginas leídas en esa misma solicitud.
+description: Usar al crear o editar prompts de respuesta (server/prompts/), server/coverage.py, server/navigator.py o el cierre del stream SSE, para que cada respuesta de la app cite solo páginas leídas en esa misma solicitud.
 ---
 # Skill: Guardia de citas (Beta)
 
@@ -12,7 +12,7 @@ description: Usar al crear o editar prompts de respuesta (prompts/), api/coverag
 ## Orden del flujo (no alterar)
 1. El navegador termina y entrega `{coverage, pages, missing}`.
 2. `coverage.py` decide ANTES de generar texto:
-   - `none` o `pages == []` → mensaje `no_answer` de `messages/es-CL.yaml`; cero llamadas de generación.
+   - `none` o `pages == []` → mensaje `no_answer` de `server/messages/es-CL.yaml`; cero llamadas de generación.
    - `full` / `partial` → se genera la respuesta usando solo el texto de `pages`.
 3. Validación en `coverage.validate_citations(answer, pages_read)` mientras se transmite:
    - Un marcador que apunta a una página NO leída en esta solicitud → respuesta inválida.

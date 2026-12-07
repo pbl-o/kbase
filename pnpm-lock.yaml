@@ -166,7 +166,7 @@ importers:
 
   .: {}
 
-  web:
+  client:
     dependencies:
       next:
         specifier: 16.4.6

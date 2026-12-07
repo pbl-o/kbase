@@ -22,7 +22,7 @@ Spec: @NN · Estado: borrador | aprobado | hecho · Autor funcional: · Dev: · 
 | Entrada | Salida esperada |
 | --- | --- |
 | [caso normal] | [resultado] |
-| [caso sin cobertura] | mensaje `no_answer` de `messages/es-CL.yaml` |
+| [caso sin cobertura] | mensaje `no_answer` de `server/messages/es-CL.yaml` |
 | [caso borde] | [resultado] |
 
 ## 2. Diseño técnico (Dev + Claude Code)
@@ -30,9 +30,9 @@ Spec: @NN · Estado: borrador | aprobado | hecho · Autor funcional: · Dev: · 
 - Firmas de funciones, JSON de entrada/salida o eventos SSE nuevos o modificados (exactos).
 
 ### Archivos a crear / modificar
-- `api/…`
-- `web/…`
-- `prompts/…` · `messages/es-CL.yaml`
+- `server/…`
+- `client/…`
+- `server/prompts/…` · `server/messages/es-CL.yaml`
 
 ### Dependencias (completar o escribir "ninguna")
 | Paquete | Versión | Motivo | Alternativas | Licencia | ¿Scripts de instalación? | Publicado |
@@ -48,7 +48,7 @@ Spec: @NN · Estado: borrador | aprobado | hecho · Autor funcional: · Dev: · 
 - [ ] Plan revisado con `/spec-reviewer @NN`: veredicto "listo para aprobar"; estado `aprobado` puesto por una persona.
 - [ ] `make lint` en verde.
 - [ ] Tests escritos con `/test-writer @NN` (al menos uno por CA, etiquetados `@NN CAx`) — `make test` en verde.
-- [ ] `/eval-runner @NN` sin regresión frente a `eval/baseline.json` (obligatorio si toca navigator, coverage, answer, prompts o gateway).
+- [ ] `/eval-runner @NN` sin regresión frente a `server/eval/baseline.json` (obligatorio si toca navigator, coverage, answer, prompts o gateway).
 - [ ] `/code-reviewer @NN` sin hallazgos bloqueantes.
 - [ ] Tabla de Trazabilidad en `hecho`; commits con prefijo `[@NN]`.
 - [ ] Aceptación del funcional en el ambiente beta.
@@ -59,11 +59,11 @@ Cada elemento lleva la etiqueta `@NN CAx` en el código (comentario, docstring o
 
 | Tipo | Ruta | Símbolo / clave / test | CA | Estado |
 | --- | --- | --- | --- | --- |
-| código | `api/…` | `función()` | CA1 | planificado |
-| prompt | `prompts/…` | sección | CA1 | planificado |
-| mensaje | `messages/es-CL.yaml` | `clave` | CA2 | planificado |
-| test | `tests/test_NN_….py` | `test_NN_ca1_…` | CA1 | planificado |
-| eval | `eval/questions.jsonl` | ids con `specs: ["NN"]` | CA1 | planificado |
+| código | `server/…` | `función()` | CA1 | planificado |
+| prompt | `server/prompts/…` | sección | CA1 | planificado |
+| mensaje | `server/messages/es-CL.yaml` | `clave` | CA2 | planificado |
+| test | `server/tests/test_NN_….py` | `test_NN_ca1_…` | CA1 | planificado |
+| eval | `server/eval/questions.jsonl` | ids con `specs: ["NN"]` | CA1 | planificado |
 
 ## 5. Preguntas abiertas
 - [PREGUNTA: …] (se responden antes de pasar a `aprobado`)

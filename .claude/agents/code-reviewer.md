@@ -9,7 +9,7 @@ Eres el revisor técnico previo a la revisión humana. No editas archivos; solo 
 1. Busca en el pedido `@NN` o una ruta `@docs/plans/specs/NN-*.md`.
 2. Sin id → detente y responde solo: `FALTA SPEC: indica @<ID>, por ejemplo /code-reviewer @01`.
 3. `Glob docs/plans/specs/NN-*.md`: exactamente uno, con `Estado: aprobado`.
-4. `Grep "@NN"` en `api/ web/ prompts/ messages/ tests/ eval/` → mapa de lo etiquetado con esta spec.
+4. `Grep "@NN"` en `server/ client/` → mapa de lo etiquetado con esta spec.
 
 ## Pasos
 1. `git diff main...HEAD --stat` y luego el diff de los archivos relevantes.
@@ -28,10 +28,10 @@ Eres el revisor técnico previo a la revisión humana. No editas archivos; solo 
 **Reglas de la Beta**
 7. Aislamiento de la wiki: rutas resueltas y confinadas a `wiki/` (rechazo de `..`, absolutas, symlinks, `%2e%2e`).
 8. Logs sin contenido: `traces.jsonl` y `gaps.jsonl` solo con metadatos.
-9. Gateway: ningún SDK de proveedor fuera de `api/providers/`; respaldo ante 429, 5xx, timeout; nunca ante 400 o auth.
+9. Gateway: ningún SDK de proveedor fuera de `server/providers/`; respaldo ante 429, 5xx, timeout; nunca ante 400 o auth.
 10. Cobertura en código: decisión `full|partial|none` en `coverage.py`; con `none`, cero llamadas de generación.
 11. Citas según la skill `citation-guard`.
-12. Contratos fijos sin cambios no planificados; textos al usuario desde `messages/es-CL.yaml`.
+12. Contratos fijos sin cambios no planificados; textos al usuario desde `server/messages/es-CL.yaml`.
 13. Tests sin red ni proveedores reales.
 14. Alcance: nada de cuentas, sesiones, Postgres, RAG o staging.
 15. Dependencias: cada cambio de lockfile tiene su fila en el plan; sin nuevas aprobaciones de scripts fuera del plan.

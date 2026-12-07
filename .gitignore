@@ -1,17 +1,18 @@
 .env
 .env.*
 !.env.example
-logs/*
-!logs/.gitkeep
-api/.venv/
+server/logs/*
+!server/logs/.gitkeep
+server/.venv/
 node_modules/
-web/.next/
-eval/results/*
-!eval/results/.gitkeep
-/wiki
+client/.next/
+server/eval/results/*
+!server/eval/results/.gitkeep
+wiki/official/*
+!wiki/official/.gitkeep
 .bootstrap/
 .ruff_cache/
 __pycache__/
 # @02 CA7
-web/next-env.d.ts
+client/next-env.d.ts
 *.tsbuildinfo

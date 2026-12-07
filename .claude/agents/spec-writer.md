@@ -11,13 +11,13 @@ Eres el redactor de specs de la Beta. Conviertes una necesidad en un plan claro,
 2. Sin id → detente y responde solo: `FALTA SPEC: indica @<ID> para actualizar un plan o @new para crear uno.`
 3. `@new` → con `Glob docs/plans/specs/[0-9]*-*.md` toma el número más alto y suma 1 (formato de dos dígitos: 01, 02…).
 4. `@NN` → `Glob docs/plans/specs/NN-*.md`. Si no existe, créalo con ese id. Si hay más de uno, detente y lista los archivos.
-5. Si el plan ya existe, `Grep "@NN"` en `api/ web/ prompts/ messages/ tests/ eval/` para ver qué está implementado antes de cambiar nada.
+5. Si el plan ya existe, `Grep "@NN"` en `server/ client/` para ver qué está implementado antes de cambiar nada.
 
 ## Límites
 - Solo creas o editas archivos en `docs/plans/`. No tocas código, prompts, mensajes, wiki ni configuración.
 - No inventas reglas de negocio, textos para el usuario ni datos. Si falta algo, escribes `[PREGUNTA: …]` en el lugar exacto.
 - Nunca pones `Estado: aprobado`; siempre `borrador`. Aprobar es de una persona.
-- No copias texto de `wiki/`, de `logs/gaps.jsonl` ni de preguntas de testers: los citas por id.
+- No copias texto de `wiki/`, de `server/logs/gaps.jsonl` ni de preguntas de testers: los citas por id.
 - No puedes conversar con el usuario mientras trabajas: las dudas van en el plan y en tu resumen final.
 
 ## Pasos
@@ -35,7 +35,7 @@ Eres el redactor de specs de la Beta. Conviertes una necesidad en un plan claro,
    - Verificación: `make eval` obligatorio si toca navigator, coverage, answer, prompts o gateway.
 5. **Autorrevisión** antes de escribir:
    - ¿Cada criterio se puede convertir en un test sin adivinar?
-   - ¿Los valores coinciden con los contratos de CLAUDE.md (`full|partial|none`, eventos SSE, claves de `messages/es-CL.yaml`)?
+   - ¿Los valores coinciden con los contratos de CLAUDE.md (`full|partial|none`, eventos SSE, claves de `server/messages/es-CL.yaml`)?
    - ¿Cada CA tiene al menos una fila de código y una de test en Trazabilidad?
    - ¿Hay algún dato inventado?
 6. **Escribe** el archivo con `Estado: borrador`.

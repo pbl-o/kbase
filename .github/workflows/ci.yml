@@ -27,7 +27,7 @@ jobs:
           enable-cache: false
       - name: api deps
         run: uv sync --locked
-        working-directory: api
+        working-directory: server
       - name: web deps
         run: pnpm install --frozen-lockfile
       - name: lint

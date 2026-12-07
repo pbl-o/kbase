@@ -1,5 +1,5 @@
 packages:
-  - web
+  - client
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude: []
 blockExoticSubdeps: true

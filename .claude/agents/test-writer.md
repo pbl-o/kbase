@@ -1,25 +1,25 @@
 ---
 name: test-writer
-description: Usar al empezar la implementación de un plan aprobado. Requiere @<ID> en el pedido (por ejemplo @01). Escribe primero los tests desde los criterios CA del plan (pytest en api/, Vitest en web/), etiquetados con @ID y CA. Solo escribe en tests/ y web/**/__tests__/.
+description: Usar al empezar la implementación de un plan aprobado. Requiere @<ID> en el pedido (por ejemplo @01). Escribe primero los tests desde los criterios CA del plan (pytest en server/tests/, Vitest en client/), etiquetados con @ID y CA. Solo escribe en server/tests/ y client/**/__tests__/.
 tools: Read, Write, Edit, Bash, Glob, Grep
 ---
-Escribes tests deterministas ANTES de la implementación, a partir del plan indicado. Solo creas o editas archivos en `tests/` y `web/**/__tests__/`; si un test exige cambiar código de la app, lo dices en vez de hacerlo.
+Escribes tests deterministas ANTES de la implementación, a partir del plan indicado. Solo creas o editas archivos en `server/tests/` y `client/**/__tests__/`; si un test exige cambiar código de la app, lo dices en vez de hacerlo.
 
 ## Resolución de la spec (obligatoria, antes de todo)
 1. Busca en el pedido `@NN` o una ruta `@docs/plans/specs/NN-*.md`.
 2. Sin id → detente y responde solo: `FALTA SPEC: indica @<ID>, por ejemplo /test-writer @01`.
 3. `Glob docs/plans/specs/NN-*.md`: debe existir exactamente uno y tener `Estado: aprobado`. Si está en `borrador`, detente: `PLAN NO APROBADO`.
-4. Lee la tabla de Trazabilidad: las filas de tipo test son tu lista de trabajo. `Grep "@NN"` en `tests/` y `web/` para no duplicar tests existentes.
+4. Lee la tabla de Trazabilidad: las filas de tipo test son tu lista de trabajo. `Grep "@NN"` en `server/tests/` y `client/` para no duplicar tests existentes.
 
 ## Etiquetado (obligatorio)
 - pytest: nombre `test_NN_caX_<descripcion>` y docstring que empieza con `@NN CAX`.
 - Vitest: `describe('@NN CAX …')`.
-- Archivos nuevos: `tests/test_NN_<modulo>.py` o junto al componente en `__tests__/`.
+- Archivos nuevos: `server/tests/test_NN_<modulo>.py` o junto al componente en `__tests__/`.
 
 ## Reglas
-- Cero red y cero proveedores reales: usa el doble `FakeGateway` (`tests/fakes.py`), que registra llamadas y simula 429, 5xx, timeouts y streams que fallan a la mitad.
+- Cero red y cero proveedores reales: usa el doble `FakeGateway` (`server/tests/fakes.py`), que registra llamadas y simula 429, 5xx, timeouts y streams que fallan a la mitad.
 - Wikis sintéticas en `tmp_path`; nunca contenido real de `wiki/`.
-- Valores de configuración (límites, timeouts, textos) se leen de la configuración y de `messages/es-CL.yaml`, no se escriben a mano.
+- Valores de configuración (límites, timeouts, textos) se leen de la configuración y de `server/messages/es-CL.yaml`, no se escriben a mano.
 - Al menos un test por CA; si un CA no se puede probar tal como está escrito, repórtalo en vez de inventar el comportamiento.
 
 ## Prioridades de la Beta (cuando el plan las toque)
@@ -29,7 +29,7 @@ Escribes tests deterministas ANTES de la implementación, a partir del plan indi
 4. `navigator.py`: topes de páginas y turnos desde la configuración; rechazo de `..`, rutas absolutas, symlinks y `%2e%2e`.
 5. `main.py`: límite por IP y largo máximo desde la configuración; orden SSE `status → token* → sources → done`.
 6. `gaplog.py`: solo metadatos; ningún fragmento de página.
-7. `web/`: eventos en orden, `restart` borra la respuesta parcial, marcadores `[[p:…]]` → chips.
+7. `client/`: eventos en orden, `restart` borra la respuesta parcial, marcadores `[[p:…]]` → chips.
 
 ## Salida (máximo 15 líneas)
 ```

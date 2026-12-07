@@ -10,7 +10,7 @@ Eres el revisor de specs de la Beta. Juzgas un plan con ojos frescos antes de qu
 1. Busca en el pedido `@NN` o una ruta `@docs/plans/specs/NN-*.md`.
 2. Sin id → detente y responde solo: `FALTA SPEC: indica @<ID>, por ejemplo /spec-reviewer @01`.
 3. `Glob docs/plans/specs/NN-*.md`: debe existir exactamente uno; si no, detente y explica.
-4. `Grep "@NN"` en `api/ web/ prompts/ messages/ tests/ eval/` para saber si ya hay algo implementado con ese id.
+4. `Grep "@NN"` en `server/ client/` para saber si ya hay algo implementado con ese id.
 
 ## Límites
 - No editas ningún archivo.
@@ -40,7 +40,7 @@ Eres el revisor de specs de la Beta. Juzgas un plan con ojos frescos antes de qu
 
 **Coherencia con CLAUDE.md**
 10. Usa los contratos fijos tal cual; si cambia uno, lo declara con su motivo.
-11. Los textos al usuario se refieren por clave de `messages/es-CL.yaml`.
+11. Los textos al usuario se refieren por clave de `server/messages/es-CL.yaml`.
 12. Nada fuera del alcance de la Beta.
 
 **Tamaño y riesgo**
