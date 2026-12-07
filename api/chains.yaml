@@ -1,0 +1,42 @@
+# @05 CA1 CA4 · cadenas de respaldo; sin secretos (las claves van en variables de entorno del adaptador)
+# VALORES REFERENCIALES: proveedores, modelos y timeout son marcadores instrumentales, no una elección.
+# La elección real se hace poco antes de las pruebas, con los modelos disponibles a esa fecha;
+# cada no_training: true de un proveedor real lo confirma una persona según sus términos (regla 8).
+# Opción referencial no decidida: Ollama local (servicio opcional del compose).
+# Mínimo de 2 entradas por nivel en dev: provisional (P2).
+providers:
+  ref_provider_a:
+    no_training: true
+  ref_provider_b:
+    no_training: true
+  # @14 CA18 · Gemini free tier: SÍ entrena con las entradas → declarado honestamente.
+  gemini_free:
+    no_training: false
+chains:
+  # @05 CA4
+  dev:
+    first_token_timeout_s: 15   # referencial (P3)
+    fast:
+      - {provider: ref_provider_a, model: ref-fast-a}
+      - {provider: ref_provider_b, model: ref-fast-b}
+    smart:
+      - {provider: ref_provider_a, model: ref-smart-a}
+      - {provider: ref_provider_b, model: ref-smart-b}
+  # @14 CA18 · modo Beta gratuita (contraparte de dev/@05). Solo válido con la wiki sintética
+  # (tests/fixtures/wiki), regla 8; la verificación al arrancar es de @15. IDs referenciales:
+  # confirmar en la lista de modelos de AI Studio y sus reglas de free tier al implementar.
+  beta_free:
+    require_no_training: false
+    failover: any
+    first_token_timeout_s: 20    # referencial (P6)
+    # 2.5 añadidos como respaldo extra (3.8 devolvía 503 en free tier, 2026-12-03)
+    fast:
+      - {provider: gemini_free, model: gemini-3.5-flash-lite}
+      - {provider: gemini_free, model: gemini-3.8-flash}
+      - {provider: gemini_free, model: gemini-2.5-flash-lite}
+      - {provider: gemini_free, model: gemini-2.5-flash}
+    smart:
+      - {provider: gemini_free, model: gemini-3.8-flash}
+      - {provider: gemini_free, model: gemini-3.5-flash-lite}
+      - {provider: gemini_free, model: gemini-2.5-flash}
+      - {provider: gemini_free, model: gemini-2.5-flash-lite}
