@@ -1,11 +1,13 @@
+# @01 CA1
 [project]
 name = "kb-beta-api"
 version = "0.0.0"
 requires-python = ">=3.12,<3.14"
-dependencies = []
+# @04 CA13
+dependencies = ["fastapi", "pyyaml", "httpx"]  # @14 CA21
 
 [dependency-groups]
-dev = []
+dev = ["pytest", "ruff"]
 
 [tool.uv]
 required-version = ">=0.9.17"
@@ -13,3 +15,11 @@ exclude-newer = "3 days"
 exclude-newer-package = {}
 no-build = true
 no-build-package = []
+
+# @01 CA4
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+# @01 CA5
+[tool.ruff]
+target-version = "py312"
