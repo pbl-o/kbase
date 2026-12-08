@@ -9,6 +9,7 @@ Resultado de `/spec-reviewer` sobre los seis borradores de `docs/plans/specs/bet
 - Recomendación: cerrarlo en @21 (ampliar el grupo de cierre con `[;|&)<>'"]`, agregar el hook a Archivos y Trazabilidad, y probar esas variantes).
 
 ## @21 · secretos etapa 1: cambios requeridos
+- **Aplicado (2026-12-08):** todo lo de esta sección quedó en el plan @21 (aprobado), con P1–P5 decididas por la persona.
 - **Bloqueante, CA5:** el plan dice que el hook bloquea `set -a; . ./.env; set +a`, y no lo hace (ver arriba).
 - **Menores:**
   - si `. ./.env` falla por un valor sin comillas, la shell imprime un fragmento del valor por stderr: silenciarlo o validar antes;
