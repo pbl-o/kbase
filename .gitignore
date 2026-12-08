@@ -16,3 +16,14 @@ __pycache__/
 # @02 CA7
 client/next-env.d.ts
 *.tsbuildinfo
+
+
+
+docs/plans/specs/beta-2-0/21-secretos-etapa-1.md
+docs/plans/specs/beta-2-0/22-postgres-repo-migraciones.md
+docs/plans/specs/beta-2-0/23-login-sesiones.md
+docs/plans/specs/beta-2-0/24-roles-admin-escalada.md
+docs/plans/specs/beta-2-0/25-client-login-sesion.md
+docs/plans/specs/beta-2-0/26-cli-alta-usuarios.md
+
+docs/reports
