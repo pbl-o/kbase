@@ -14,6 +14,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from conftest import require_local_doc  # @21 CA10
+
 ROOT = Path(__file__).resolve().parents[2]
 HOOK = ROOT / ".claude" / "hooks" / "protect-sensitive.sh"
 PLANS = ROOT / "docs" / "plans"
@@ -348,6 +350,8 @@ def test_20_ca7_spec_writer_and_reviewer():
 
 def test_20_ca8_metareadme_and_template():
     """@20 CA8 METAREADME tiene Carpetas de etapa y flujo con beta-2-0; nota histórica intacta; plantilla línea 2."""
+    require_local_doc(METAREADME)  # @21 CA10
+    require_local_doc(TEMPLATE)  # @21 CA10
     text = METAREADME.read_text(encoding="utf-8")
     assert "Carpetas de etapa" in headings(text), headings(text)
     stage = section(text, "Carpetas de etapa")
@@ -381,6 +385,7 @@ def test_20_ca8_metareadme_and_template():
 
 def test_20_ca9_plan_lives_in_stage_folder():
     """@20 CA9 hay un solo plan 20-*.md bajo specs (recursivo), en beta-2-0, con cabecera Spec: @20."""
+    require_local_doc(PLANS)  # @21 CA10
     found = sorted(SPECS.rglob("20-*.md"))
     expected = STAGE_DIR / "20-etapa-beta-2-0.md"
     assert found == [expected], [p.relative_to(ROOT).as_posix() for p in found]
@@ -398,6 +403,7 @@ def test_20_ca9_plan_lives_in_stage_folder():
 
 def test_20_ca10_risks_and_wiki_readme_updated():
     """@20 CA10 R-hook-regex cerrado con nota @20; R-paths y R-04-R2 sin @20; wiki/README sin @20."""
+    require_local_doc(RISKS)  # @21 CA10
     text = RISKS.read_text(encoding="utf-8")
     close_col = risk_column(text, "Cómo se cierra")
 

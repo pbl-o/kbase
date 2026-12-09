@@ -14,6 +14,7 @@
 - `server/logs/` trazas y vacíos (solo los escribe la API) · `server/eval/` preguntas, línea base y resultados · `server/tests/` pytest y wiki sintética (`server/tests/fixtures/wiki`)
 - `wiki/` contenido, solo lectura para la app: `wiki/demo/` (ficticia), `wiki/demo-source/`, `wiki/official/` (local, no versionada; ver `wiki/README.md`)
 - `docs/plans/` (`specs/NN-<slug>.md` planes @01–@19 de la Beta, `specs/beta-2-0/NN-<slug>.md` planes de la Beta 2.0, `METAREADME.md`, `_TEMPLATE.md`) · `docs/manuals/` manuales vivos (API, GitHub Actions) · `docs/reports/` informes fechados · `docs/RISKS.md` riesgos
+- [@21] `docs/plans/`, `docs/reports/` y `docs/RISKS.md` son locales y no versionados (`.gitignore`): pueden traer detalles de la infraestructura real; nunca `git add -f`. `docs/manuals/` sí se versiona.
 
 ## Contratos fijos (no cambiar sin un ticket)
 - Gateway: `call(tier, messages, tools=None, stream=False)`; `tier` ∈ `fast|smart`.
@@ -28,6 +29,7 @@
 - Commits: prefijo `[@NN]`. `grep -rn "@NN"` debe mostrar todo lo que entrega un plan.
 - Al implementar, actualizar la tabla de Trazabilidad del plan (planificado → hecho) antes del commit.
 - `Estado: aprobado` solo lo pone una persona (un hook lo bloquea a Claude Code). La wiki no lleva etiquetas: el vínculo spec ↔ páginas vive en `server/eval/questions.jsonl`.
+- [@21] La tabla de Trazabilidad de los planes y `grep -rn "@NN"` sobre los planes viven solo en la copia local (los planes no se versionan); en git, `grep -rn "@NN"` muestra el código, los tests y los manuales.
 - `@00` está reservado para el arranque del proyecto (sin plan). Los planes empiezan en `@01`.
 
 ## Comandos

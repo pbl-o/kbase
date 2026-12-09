@@ -36,22 +36,28 @@ Recursos que pertenecen a `server/`: `server/prompts/`, `server/messages/`, `ser
 > **Rutas viejas en `.env`:** un `.env` escrito antes de @19 puede traer `KB_LOGS_DIR=logs` o `KB_WIKI_DIR=demo/wiki`, que ya no existen. Bórralas, o cámbialas a `server/logs` y `wiki/demo` (R-env-stale en `docs/RISKS.md`).
 
 ## 3. Cómo levantarla
-API, en una terminal:
+Camino principal (@21), desde la raíz del repo:
 ```bash
-cd server
-set -a; . ../.env; set +a                     # carga GEMINI_API_KEY; lo corre una persona
-KB_WIKI_DIR=wiki/demo uv run --with uvicorn uvicorn main:app --port 8000
+make api-dev    # API en el puerto 8000; inyecta .env con uv run --env-file dentro de la receta
+make web-dev    # página de chat (pnpm dev en client/), sin secretos
 ```
+- `make api-dev` valida `.env` antes de arrancar. Si falta, muestra `falta .env en la raíz (ver .env.example)`. Si una línea no se puede interpretar, muestra solo `no se pudo cargar .env (revisa que los valores vayan entre comillas)`, sin mostrar el aviso de uv, porque trae un fragmento del valor. Los valores van siempre entre comillas. Si el mensaje aparece la primera vez que uv descarga algo, vuelve a correr el comando.
+- **Wiki:** make no fija `KB_WIKI_DIR`. Sin esa variable en `.env`, la API usa la wiki sintética de tests (`server/tests/fixtures/wiki`). Para la demo, pon `KB_WIKI_DIR="wiki/demo"` en `.env`.
+- **Precedencia:** una variable ya definida en el entorno (exportada en la shell o pasada como `make api-dev VAR=x`) gana sobre .env, porque `uv run --env-file` no pisa variables existentes. Ojo con un `KB_WIKI_DIR` viejo exportado en la terminal.
 - `uvicorn` no está en las dependencias (R-uvicorn). `--with` lo trae solo para esa corrida.
 - La API lee el entorno **una sola vez, al arrancar**: si cambias `.env`, reiníciala.
-- La meta es que los agentes puedan levantarla sin ver la llave, con un target de make que inyecte los secretos dentro de la receta (ver `docs/reports/2026-12-07-secretos-estrategia.md`).
+- La app nunca abre `.env`: solo lee `os.environ`.
 
-Client, en otra terminal:
+Sin make, por ejemplo para depurar (lo corre una persona):
+```bash
+cd server
+uv run --env-file ../.env --with uvicorn uvicorn main:app --port 8000
+```
 ```bash
 cd client
 pnpm dev
 ```
-Se corre desde `client/`, porque la página lee `../server/messages/es-CL.yaml`.
+El client se corre desde `client/`, porque la página lee `../server/messages/es-CL.yaml`.
 
 ## 4. Cómo revisarla
 - `make test`: pytest (`server/tests`) y Vitest (`client/`), sin red y con el LLM simulado (`server/tests/fakes.py`).
@@ -101,7 +107,7 @@ Se actualiza cuando una spec se aprueba (`planificado`) y cuando se implementa (
 
 | Ruta / módulo | Qué hará | Spec | Estado |
 | --- | --- | --- | --- |
-| `make api-dev` / `make web-dev` | Levantar la API y el client inyectando secretos dentro de la receta. | secretos etapa 1 | idea |
+| `make api-dev` / `make web-dev` | Levantar la API inyectando el entorno (`make api-dev`) y el client sin secretos (`make web-dev`). | @21 | hecho |
 | `server/` repositorio + migraciones SQL (Postgres) | Usuarios, roles, sesiones y eventos de auditoría detrás de un protocolo (doble en memoria para tests). | Postgres + repositorio | idea |
 | `POST /v1/auth/login`, `POST /v1/auth/logout`, `GET /v1/me` | Sesión por cookie `HttpOnly; Secure; SameSite=Lax`, rotación de id al iniciar sesión, CSRF. | login y sesiones | idea |
 | `require_role("admin")` · `GET /v1/admin/traces` · `GET /v1/admin/retrieval/coverage` | Auditoría del tráfico (solo metadatos) y backlog de vacíos para el Admin. | roles y auditoría | idea |

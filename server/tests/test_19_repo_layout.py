@@ -21,6 +21,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from conftest import require_local_doc  # @21 CA10
 
 SELF = Path(__file__).resolve()
 ROOT = SELF.parents[2]  # <repo>/server/tests/test_19_repo_layout.py
@@ -420,6 +421,7 @@ GITIGNORE_KEPT = (
     "# @02 CA7",
     "*.tsbuildinfo",
 )
+GITIGNORE_21 = ("docs/plans/", "docs/reports/", "docs/RISKS.md")  # @21 CA8
 
 
 def test_19_ca6_gitignore_lines():
@@ -432,6 +434,15 @@ def test_19_ca6_gitignore_lines():
     for kept in GITIGNORE_KEPT:
         assert kept in lines, kept
     rules = {ln for ln in lines if ln.strip() and not ln.startswith("#")}
+    # @21 CA8 excepción declarada: el bloque de docs locales solo se acepta justo
+    # después de su comentario `# @21 CA8`; fuera de ese bloque sigue fallando.
+    if any(
+        ln.startswith("#")
+        and "# @21 CA8" in ln
+        and tuple(lines[i + 1 : i + 1 + len(GITIGNORE_21)]) == GITIGNORE_21
+        for i, ln in enumerate(lines)
+    ):
+        rules -= set(GITIGNORE_21)
     expected = set(GITIGNORE_ADDED) | {
         k for k in GITIGNORE_KEPT if not k.startswith("#")
     }
@@ -610,6 +621,7 @@ def test_19_ca13_settings_deny_points_to_server_logs():
 
 def test_19_ca13_settings_proposal_report():
     """@19 CA13 existe la propuesta con la línea vieja, la nueva, el motivo y los pasos manuales."""
+    require_local_doc(SETTINGS_PROPOSAL)  # @21 CA10
     assert SETTINGS_PROPOSAL.is_file()
     text = SETTINGS_PROPOSAL.read_text("utf-8")
     assert OLD_DENY in text
@@ -647,6 +659,7 @@ def test_19_ca14_wiki_readme_sections():
 
 def test_19_ca15_risks_updated():
     """@19 CA15 R-logs-mv cerrado, R-paths mitigado en @19 con pendientes, R-04-R2 abierto con nota D-a."""
+    require_local_doc(RISKS)  # @21 CA10
     text = RISKS.read_text("utf-8")
 
     logs_mv = _risk_row(text, "R-logs-mv")

@@ -5,7 +5,9 @@
       "Bash(make lint)",
       "Bash(git status)",
       "Bash(git diff:*)",
-      "Bash(git log:*)"
+      "Bash(git log:*)",
+      "Bash(make api-dev)",
+      "Bash(make web-dev)"
     ],
     "ask": [
       "Bash(make eval:*)",
@@ -14,12 +16,29 @@
     ],
     "deny": [
       "Read(./.env)",
-      "Read(./.env.*)",
+      "Read(./.env.local)",
+      "Read(./.env.development)",
+      "Read(./.env.development.local)",
+      "Read(./.env.test)",
+      "Read(./.env.production)",
+      "Read(./.env.production.local)",
       "Read(./**/secrets/**)",
-     "Read(./server/logs/traces.jsonl)",
+      "Read(./server/logs/traces.jsonl)",
       "Bash(rm -rf:*)",
       "Bash(curl:*)",
-      "Bash(wget:*)"
+      "Bash(wget:*)",
+      "Bash(printenv:*)",
+      "Bash(env)",
+      "Bash(env:*)",
+      "Bash(set)",
+      "Bash(export -p)",
+      "Read(/proc/**)",
+      "Bash(cat /proc/*)",
+      "Bash(docker inspect:*)",
+      "Bash(docker exec:*)",
+      "Bash(docker compose config:*)",
+      "Bash(ps:*)",
+      "Bash(make create-user:*)"
     ]
   },
   "hooks": {
