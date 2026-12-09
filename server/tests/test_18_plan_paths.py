@@ -13,6 +13,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from conftest import require_local_doc  # @21 CA10
+
 ROOT = Path(__file__).resolve().parents[2]
 HOOK = ROOT / ".claude" / "hooks" / "protect-sensitive.sh"
 PLANS = ROOT / "docs" / "plans"
@@ -130,6 +132,7 @@ def scanned_files() -> list[Path]:
 
 def test_18_ca2_plans_folder_layout():
     """@18 CA2 docs/plans/ solo tiene METAREADME.md, _TEMPLATE.md y specs/; specs/ tiene 01–19."""
+    require_local_doc(PLANS)  # @21 CA10
     root_entries = {p.name for p in PLANS.iterdir()}
     assert root_entries == {"METAREADME.md", "_TEMPLATE.md", "specs"}, sorted(
         root_entries
@@ -152,6 +155,7 @@ def test_18_ca2_plans_folder_layout():
 
 def test_18_ca3_metareadme_historical_note():
     """@18 CA3 METAREADME.md tiene la nota histórica de rutas y la tabla del flujo con specs/."""
+    require_local_doc(METAREADME)  # @21 CA10
     assert METAREADME.is_file()
     text = METAREADME.read_text(encoding="utf-8")
     assert re.search(r"^## Nota histórica de rutas\s*$", text, re.MULTILINE)
@@ -353,6 +357,7 @@ def _risk_row(text: str, risk_id: str) -> list[str]:
 
 def test_18_ca8_risks_updated():
     """@18 CA8 R-hook-regex y R-hook-edit cerrados; R-paths anota el cierre de docs/plans/NN- en @18."""
+    require_local_doc(RISKS)  # @21 CA10
     text = RISKS.read_text(encoding="utf-8")
     for risk_id in ("R-hook-regex", "R-hook-edit"):
         row = _risk_row(text, risk_id)

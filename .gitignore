@@ -16,3 +16,7 @@ __pycache__/
 # @02 CA7
 client/next-env.d.ts
 *.tsbuildinfo
+# @21 CA8 docs internos con detalles de infraestructura: locales, no versionados
+docs/plans/
+docs/reports/
+docs/RISKS.md

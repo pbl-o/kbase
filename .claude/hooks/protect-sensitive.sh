@@ -56,7 +56,8 @@ if re.search(r"(^|/)" + re.escape(SPECS_DIR) + r"/(?:[^/]+/)*[^/]+\.md$", path) 
 
 # 4. Bash: secretos, logs y prefijo de commit
 if tool == "Bash" and cmd:
-    if re.search(r"(^|[\s/])\.env(\s|$|\.(?!example))", cmd):
+    # @21 CA5 apertura y cierre ampliados: comillas, <, =, ;, |, &, ), >
+    if re.search(r"(^|[\s/'"'"'\"<=])\.env(\s|$|[;|&)<>'"'"'\"]|\.(?!example))", cmd):
         block("comandos sobre .env no permitidos.")
     if re.search(r"logs/(traces|gaps)\.jsonl", cmd) and re.search(r">|\brm\b|\bmv\b|truncate|sed -i|\btee\b", cmd):
         block("no se puede modificar logs/ desde la terminal.")
