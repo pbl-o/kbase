@@ -194,7 +194,7 @@ EXPECTED_DENY = [
     "Bash(set)",
     "Bash(export -p)",
     "Read(/proc/**)",
-    "Bash(cat /proc/*:*)",
+    "Bash(cat /proc/*)",
     "Bash(docker inspect:*)",
     "Bash(docker exec:*)",
     "Bash(docker compose config:*)",
