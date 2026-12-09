@@ -32,6 +32,7 @@ Recursos que pertenecen a `server/`: `server/prompts/`, `server/messages/`, `ser
   - `KB_LOGS_DIR`: por defecto `server/logs`.
   - `KB_MESSAGES_PATH`: por defecto `server/messages/es-CL.yaml`.
 - `KB_API_URL` (client): destino del rewrite de `client/next.config.ts`. Por defecto `http://localhost:8000`.
+- `POSTGRES_PASSWORD` (@22): contraseña del Postgres local de `deploy/compose.yaml`. Va solo en `.env`, entre comillas. La imagen la usa únicamente al crear el volumen `pgdata`; si la cambias después, sigue valiendo la anterior hasta `make db-reset`.
 
 > **Rutas viejas en `.env`:** un `.env` escrito antes de @19 puede traer `KB_LOGS_DIR=logs` o `KB_WIKI_DIR=demo/wiki`, que ya no existen. Bórralas, o cámbialas a `server/logs` y `wiki/demo` (R-env-stale en `docs/RISKS.md`).
 
@@ -58,6 +59,22 @@ cd client
 pnpm dev
 ```
 El client se corre desde `client/`, porque la página lee `../server/messages/es-CL.yaml`.
+
+### Postgres local (@22)
+Solo para desarrollo, en `127.0.0.1:5433` (puerto 5433 en tu máquina para convivir con un Postgres local en 5432; dentro del contenedor sigue en 5432). Necesita Docker y `POSTGRES_PASSWORD` en `.env`. La app todavía no se conecta (eso llega con @30).
+```bash
+make db-up      # levanta solo el servicio postgres de deploy/compose.yaml
+make db-down    # lo detiene; el volumen pgdata y los datos se conservan
+make db-reset   # destructivo: borra el volumen pgdata local y vuelve a levantar
+```
+- **Esquema inicial:** `deploy/initdb/0001_users_roles.sql` crea `roles`, `users` y `user_roles` e inserta los roles `admin` y `user`. La imagen lo ejecuta solo con el volumen vacío, es decir, la primera vez. Si editas el SQL con el volumen ya creado, no pasa nada hasta `make db-reset`. No hay migraciones en la Beta 2.
+- `make db-reset` es **destructivo** y no pide confirmación: borra todos los datos locales. Úsalo solo en tu máquina.
+- `make db-up` vuelve antes de que Postgres esté listo. Espera el estado `healthy` (lo corre una persona, porque nombra `.env`):
+  ```bash
+  uv run --env-file .env --no-project docker compose -f deploy/compose.yaml ps
+  uv run --env-file .env --no-project docker compose -f deploy/compose.yaml exec postgres psql -U kb -d kb -c '\dt'
+  ```
+- Las tres recetas validan `.env` igual que `make api-dev` y nunca muestran valores. Sin `POSTGRES_PASSWORD`, `docker compose` falla con `falta POSTGRES_PASSWORD` antes de crear el contenedor.
 
 ## 4. Cómo revisarla
 - `make test`: pytest (`server/tests`) y Vitest (`client/`), sin red y con el LLM simulado (`server/tests/fakes.py`).
@@ -108,6 +125,7 @@ Se actualiza cuando una spec se aprueba (`planificado`) y cuando se implementa (
 | Ruta / módulo | Qué hará | Spec | Estado |
 | --- | --- | --- | --- |
 | `make api-dev` / `make web-dev` | Levantar la API inyectando el entorno (`make api-dev`) y el client sin secretos (`make web-dev`). | @21 | hecho |
+| `make db-up` / `make db-down` / `make db-reset` | Postgres local en compose con esquema inicial por SQL de inicio (solo con volumen vacío). | @22 | hecho |
 | `server/` repositorio + migraciones SQL (Postgres) | Usuarios, roles, sesiones y eventos de auditoría detrás de un protocolo (doble en memoria para tests). | Postgres + repositorio | idea |
 | `POST /v1/auth/login`, `POST /v1/auth/logout`, `GET /v1/me` | Sesión por cookie `HttpOnly; Secure; SameSite=Lax`, rotación de id al iniciar sesión, CSRF. | login y sesiones | idea |
 | `require_role("admin")` · `GET /v1/admin/traces` · `GET /v1/admin/retrieval/coverage` | Auditoría del tráfico (solo metadatos) y backlog de vacíos para el Admin. | roles y auditoría | idea |

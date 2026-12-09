@@ -1,4 +1,4 @@
-.PHONY: test lint eval api-dev web-dev
+.PHONY: test lint eval api-dev web-dev db-up db-down db-reset
 test: # @01 CA4 @13 CA14 @19 CA7
 	@if [ -d server/tests ] && ls server/tests/test_*.py >/dev/null 2>&1; then cd server && uv run pytest -q -c pyproject.toml --rootdir=. tests; else echo "sin tests todavía"; fi
 	cd client && pnpm exec vitest run
@@ -14,3 +14,16 @@ api-dev: # @21 CA1 CA2 carga el entorno solo dentro de esta receta, vía uv --en
 	@cd server && exec uv run --env-file ../.env --with uvicorn uvicorn main:app --port 8000
 web-dev: # @21 CA3
 	cd client && pnpm dev
+db-up: # @22 CA2 levanta solo postgres; el entorno se carga dentro de la receta
+	@test -f .env || (echo "falta .env en la raíz (ver .env.example)" && exit 2)
+	@out=$$(uv run --no-project --env-file .env true 2>&1); [ -z "$$out" ] || { echo "no se pudo cargar .env (revisa que los valores vayan entre comillas)"; exit 2; }
+	@exec uv run --env-file .env --no-project docker compose -f deploy/compose.yaml up -d postgres
+db-down: # @22 CA2 detiene postgres sin borrar el volumen (compose necesita POSTGRES_PASSWORD también aquí)
+	@test -f .env || (echo "falta .env en la raíz (ver .env.example)" && exit 2)
+	@out=$$(uv run --no-project --env-file .env true 2>&1); [ -z "$$out" ] || { echo "no se pudo cargar .env (revisa que los valores vayan entre comillas)"; exit 2; }
+	@exec uv run --env-file .env --no-project docker compose -f deploy/compose.yaml down
+db-reset: # @22 CA2 destructivo: borra el volumen pgdata local y vuelve a correr el SQL de inicio; solo local
+	@test -f .env || (echo "falta .env en la raíz (ver .env.example)" && exit 2)
+	@out=$$(uv run --no-project --env-file .env true 2>&1); [ -z "$$out" ] || { echo "no se pudo cargar .env (revisa que los valores vayan entre comillas)"; exit 2; }
+	@uv run --env-file .env --no-project docker compose -f deploy/compose.yaml down -v
+	@exec uv run --env-file .env --no-project docker compose -f deploy/compose.yaml up -d postgres
