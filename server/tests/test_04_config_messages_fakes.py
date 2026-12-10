@@ -472,7 +472,8 @@ def test_04_ca13_pyyaml_dependency_and_tag():
         _NAME_END.split(d.strip(), maxsplit=1)[0].lower()
         for d in data["project"]["dependencies"]
     }
-    assert names == {"fastapi", "pyyaml", "httpx", "psycopg"}  # @14 CA21 · @23 CA5
+    # @14 CA21 · @23 CA5 · @24 CA15
+    assert names == {"fastapi", "pyyaml", "httpx", "psycopg", "argon2-cffi"}
 
     lines = PYPROJECT.read_text(encoding="utf-8").splitlines()
     assert lines[0] == "# @01 CA1"
@@ -482,6 +483,6 @@ def test_04_ca13_pyyaml_dependency_and_tag():
     test_01 = (ROOT / "server" / "tests" / "test_01_api_base.py").read_text(
         encoding="utf-8"
     )
-    # @14 CA21 · @23 CA5 la línea de test_01 empieza con este texto (sigue un comentario)
-    prefix = 'assert deps == {"fastapi", "pyyaml", "httpx", "psycopg"}'
+    # @14 CA21 · @23 CA5 · @24 CA15 la línea de test_01 empieza con este texto (sigue un comentario)
+    prefix = 'assert deps == {"fastapi", "pyyaml", "httpx", "psycopg", "argon2-cffi"}'
     assert any(ln.strip().startswith(prefix) for ln in test_01.splitlines())

@@ -187,7 +187,8 @@ def test_22_ca3_initdb_schema():
     assert "schema_migrations" not in sql
 
     entries = sorted(p.name for p in INITDB_DIR.iterdir())
-    assert entries == ["0001_users_roles.sql"], entries
+    # @24 CA1 suma 0002_sessions_audit.sql
+    assert entries == ["0001_users_roles.sql", "0002_sessions_audit.sql"], entries
 
 
 # --------------------------------------------------------------------------- CA4

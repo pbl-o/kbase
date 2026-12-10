@@ -48,8 +48,9 @@ OLD_PATH_PATTERNS = (
 OLD_TOP_DIRS = re.compile(r"(?<![\w./-])(tests|prompts|messages|eval|logs)/")
 
 # CA7: sha256 de `server/pyproject.toml`. @23 CA5 lo recalcula al sumar
-# `psycopg[binary]` (línea `dependencies = [...]  # @14 CA21 · @23 CA5`).
-PYPROJECT_SHA256 = "fc3b712feef74cba27fb8e3e3bd2cbf89fe0a6b9d3cb3d4f3e3103927145f237"
+# `psycopg[binary]`; @24 CA15 al sumar `argon2-cffi` (línea
+# `dependencies = [...]  # @14 CA21 · @23 CA5 · @24 CA15`).
+PYPROJECT_SHA256 = "2baa84c64e38dbc3f5bed830e64b2edadef69ad8468797d639272048ff4808a9"
 
 # CA7: claves de pnpm-workspace.yaml que no deben cambiar (valores al aprobar @19).
 WORKSPACE_FROZEN = {

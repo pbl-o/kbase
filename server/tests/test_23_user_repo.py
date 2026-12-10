@@ -268,9 +268,16 @@ def test_23_ca5_psycopg_dependency():
     with PYPROJECT.open("rb") as fh:
         data = tomllib.load(fh)
     deps = data["project"]["dependencies"]
-    assert deps == ["fastapi", "pyyaml", "httpx", "psycopg[binary]"], deps
+    # @24 CA15 suma argon2-cffi
+    assert deps == [
+        "fastapi",
+        "pyyaml",
+        "httpx",
+        "psycopg[binary]",
+        "argon2-cffi",
+    ], deps
     names = {re.split(r"[\[<>=!~;\s]", d.strip(), maxsplit=1)[0].lower() for d in deps}
-    assert names == {"fastapi", "pyyaml", "httpx", "psycopg"}, names
+    assert names == {"fastapi", "pyyaml", "httpx", "psycopg", "argon2-cffi"}, names
 
     uv = data["tool"]["uv"]
     assert uv["no-build"] is True
@@ -287,13 +294,13 @@ def test_23_ca5_psycopg_dependency():
     assert 'name = "psycopg"' in lock_lines
     assert 'name = "psycopg-binary"' in lock_lines
 
-    prefix = 'assert deps == {"fastapi", "pyyaml", "httpx", "psycopg"}'
+    prefix = 'assert deps == {"fastapi", "pyyaml", "httpx", "psycopg", "argon2-cffi"}'
     test_01 = (TESTS_DIR / "test_01_api_base.py").read_text(encoding="utf-8")
     assert any(ln.strip().startswith(prefix) for ln in test_01.splitlines())
     test_04 = (TESTS_DIR / "test_04_config_messages_fakes.py").read_text(
         encoding="utf-8"
     )
-    assert '{"fastapi", "pyyaml", "httpx", "psycopg"}' in test_04
+    assert '{"fastapi", "pyyaml", "httpx", "psycopg", "argon2-cffi"}' in test_04
     assert prefix in test_04
 
     import test_19_repo_layout as t19
