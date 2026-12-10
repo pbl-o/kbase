@@ -1,4 +1,4 @@
-"""Contrato compartido de `UserRepo` (@23 CA2, CA3).
+"""Contrato compartido de `UserRepo` (@23 CA2, CA3), `SessionRepo` y `AuditRepo` (@24 CA3, CA4).
 
 No se colecta (sin prefijo `test_`). Lo usan `test_23_user_repo.py` con el doble
 en memoria y `tests_integration/test_23_pg_user_repo.py` con Postgres. Solo
@@ -8,9 +8,10 @@ importa `repos` y la biblioteca estándar. Emails y hashes son sintéticos.
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import uuid
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 from repos import ROLES, DuplicateEmail, UnknownRole, User, UserRepo
 
@@ -117,3 +118,149 @@ def check_user_repo_contract(make_repo: Callable[[], UserRepo]) -> None:
     assert fresh.get_by_email("boss@example.test") is None
     again = fresh.create("ana@example.test", HASH_1, ["user"])
     _check_user_shape(again, "ana@example.test", HASH_1)
+
+
+# --------------------------------------------------------------------------- @24
+
+# Fechas fijas con zona horaria y segundos enteros (Postgres guarda microsegundos).
+T0 = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+IP_HASH_1 = "0123456789abcdef0123456789abcdef"
+TARGET_1 = "objetivo-sintetico"
+
+
+def _hid(label: str) -> str:
+    """id_hash sintético (sha256 hex de una etiqueta, nunca un token real)."""
+    return hashlib.sha256(label.encode("utf-8")).hexdigest()
+
+
+def _session(label: str, user_id: uuid.UUID, **overrides: object):
+    from repos import Session
+
+    fields: dict[str, object] = {
+        "id_hash": _hid(label),
+        "user_id": user_id,
+        "created_at": T0 - timedelta(hours=1),
+        "expires_at": T0 + timedelta(hours=7),
+        "absolute_expires_at": T0 + timedelta(hours=23),
+        "revoked_at": None,
+        "last_seen_at": T0 - timedelta(minutes=30),
+    }
+    fields.update(overrides)
+    return Session(**fields)
+
+
+def check_session_repo_contract(
+    make_env: Callable[[], tuple[object, uuid.UUID, uuid.UUID]],
+) -> None:
+    """@24 CA3 CA4 reglas comunes de SessionRepo (doble y Postgres).
+
+    `make_env()` devuelve `(repo, user_a, user_b)`: un repositorio de sesiones
+    vacío y los ids de dos usuarios que ya existen (en Postgres, por la FK).
+    """
+    repo, user_a, user_b = make_env()
+    ghost_hash = _hid("no-existe")
+
+    # --- create / get; inexistente → None
+    s1 = _session("s1", user_a)
+    repo.create(s1)
+    assert repo.get(s1.id_hash) == s1
+    assert repo.get(ghost_hash) is None
+
+    # --- touch: solo last_seen_at y expires_at
+    now = T0
+    new_exp = T0 + timedelta(hours=8)
+    assert repo.touch(s1.id_hash, now, new_exp) is None
+    touched = repo.get(s1.id_hash)
+    assert touched == dataclasses.replace(s1, last_seen_at=now, expires_at=new_exp)
+    assert touched.created_at == s1.created_at
+    assert touched.absolute_expires_at == s1.absolute_expires_at
+    assert touched.revoked_at is None
+
+    # --- touch de inexistente: None, sin excepción y sin crear
+    assert repo.touch(ghost_hash, now, new_exp) is None
+    assert repo.get(ghost_hash) is None
+
+    # --- revoke: fija revoked_at; idempotente; get devuelve la revocada
+    first = T0 + timedelta(minutes=1)
+    assert repo.revoke(s1.id_hash, first) is None
+    revoked = repo.get(s1.id_hash)
+    assert revoked is not None, "get debe devolver también las revocadas"
+    assert revoked.revoked_at == first
+    assert revoked == dataclasses.replace(touched, revoked_at=first)
+    assert repo.revoke(s1.id_hash, first + timedelta(minutes=5)) is None
+    assert repo.get(s1.id_hash).revoked_at == first
+
+    # --- revoke de inexistente: None, sin excepción y sin crear
+    assert repo.revoke(ghost_hash, first) is None
+    assert repo.get(ghost_hash) is None
+
+    # --- una sesión creada ya revocada se devuelve tal cual
+    s_pre = _session("s-pre-revocada", user_a, revoked_at=T0 - timedelta(minutes=2))
+    repo.create(s_pre)
+    assert repo.get(s_pre.id_hash) == s_pre
+
+    # --- list_active: filtros y orden (last_seen_at asc, id_hash asc)
+    now = T0
+    old = _session("a-old", user_a, last_seen_at=T0 - timedelta(minutes=50))
+    mid = _session("a-mid", user_a, last_seen_at=T0 - timedelta(minutes=20))
+    tie_labels = sorted(["a-tie-x", "a-tie-y"], key=_hid)
+    tie_hi = _session(tie_labels[1], user_a, last_seen_at=T0 - timedelta(minutes=10))
+    tie_lo = _session(tie_labels[0], user_a, last_seen_at=T0 - timedelta(minutes=10))
+    new = _session("a-new", user_a, last_seen_at=T0 - timedelta(minutes=1))
+    idle_gone = _session("a-idle", user_a, expires_at=now)  # expires_at == now
+    idle_past = _session("a-idle-past", user_a, expires_at=now - timedelta(seconds=1))
+    abs_gone = _session(
+        "a-abs",
+        user_a,
+        expires_at=now + timedelta(hours=1),
+        absolute_expires_at=now,
+    )
+    other = _session("b-1", user_b, last_seen_at=T0 - timedelta(minutes=40))
+    # se insertan desordenadas para que el orden lo ponga el repositorio
+    for s in (new, tie_hi, idle_gone, other, mid, abs_gone, tie_lo, old, idle_past):
+        repo.create(s)
+
+    active = repo.list_active(user_a, now)
+    assert isinstance(active, list), type(active)
+    assert active == [old, mid, tie_lo, tie_hi, new], [s.id_hash for s in active]
+    assert repo.list_active(user_b, now) == [other]
+    assert repo.list_active(uuid.uuid4(), now) == []
+
+
+def check_audit_repo_contract(
+    make_env: Callable[
+        [], tuple[object, Callable[[], list[tuple[object, ...]]], uuid.UUID]
+    ],
+) -> None:
+    """@24 CA3 CA4 reglas comunes de AuditRepo (doble y Postgres).
+
+    `make_env()` devuelve `(repo, read_events, actor_id)`: un repositorio de
+    auditoría vacío, una función que lee las filas en orden de inserción como
+    `(event, actor_id, target, ip_hash)` y el id de un usuario que ya existe.
+    """
+    from repos import AUDIT_EVENTS
+
+    repo, read_events, actor = make_env()
+    assert read_events() == []
+
+    expected: list[tuple[object, ...]] = []
+    for event in AUDIT_EVENTS:
+        repo.record(event, actor_id=None, target=None, ip_hash=None)
+        expected.append((event, None, None, None))
+    repo.record(AUDIT_EVENTS[0], actor_id=actor, target=TARGET_1, ip_hash=IP_HASH_1)
+    expected.append((AUDIT_EVENTS[0], actor, TARGET_1, IP_HASH_1))
+    repo.record(AUDIT_EVENTS[-1], actor_id=actor, target=None, ip_hash=IP_HASH_1)
+    expected.append((AUDIT_EVENTS[-1], actor, None, IP_HASH_1))
+
+    rows = [tuple(r) for r in read_events()]
+    assert rows == expected, rows
+
+    # --- evento fuera de AUDIT_EVENTS → ValueError sin el valor y sin fila
+    bad = "evento_centinela_desconocido"
+    assert bad not in AUDIT_EVENTS
+    exc = _raises(
+        ValueError,
+        lambda: repo.record(bad, actor_id=actor, target=None, ip_hash=None),
+    )
+    _assert_exception_hides(exc, bad)
+    assert [tuple(r) for r in read_events()] == expected

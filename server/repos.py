@@ -1,4 +1,4 @@
-"""Repositorio de usuarios: tipos y protocolo (@23 CA1, CA2).
+"""Repositorios de usuarios (@23 CA1, CA2), sesiones y auditoría (@24 CA2): tipos y protocolos.
 
 Sin psycopg: la versión Postgres vive en `repos_pg.py` y el doble en memoria en
 `tests/fake_repos.py`. Los dos cumplen el mismo contrato
@@ -63,3 +63,72 @@ def validate_roles(roles: Iterable[str]) -> frozenset[str]:
     if not wanted <= frozenset(ROLES):
         raise UnknownRole("unknown role")
     return wanted
+
+
+# @24 CA2 eventos de auditoría; @30, @26 y @28 agregan los suyos
+AUDIT_EVENTS: tuple[str, ...] = (
+    "login_ok",
+    "login_failed",
+    "logout",
+    "session_evicted",
+)
+
+
+@dataclass(frozen=True)
+class Session:
+    """@24 CA2 sesión guardada; `id_hash` es el sha256 del token, nunca el token."""
+
+    id_hash: str
+    user_id: uuid.UUID
+    created_at: datetime
+    expires_at: datetime
+    absolute_expires_at: datetime
+    revoked_at: datetime | None
+    last_seen_at: datetime
+
+
+class SessionRepo(Protocol):
+    """@24 CA2 CA3 operaciones sobre sesiones (doble en memoria y Postgres)."""
+
+    def create(self, session: Session) -> None: ...
+
+    def get(self, id_hash: str) -> Session | None:
+        """Incluye las revocadas; quien las rechaza es Auth.resolve."""
+
+    def touch(self, id_hash: str, now: datetime, expires_at: datetime) -> None:
+        """Fija last_seen_at y expires_at; inexistente: no hace nada."""
+
+    def revoke(self, id_hash: str, now: datetime) -> None:
+        """Idempotente (conserva el primer revoked_at); inexistente: no hace nada."""
+
+    def list_active(self, user_id: uuid.UUID, now: datetime) -> list[Session]:
+        """No revocadas ni vencidas, por last_seen_at y luego id_hash ascendente."""
+
+
+class AuditRepo(Protocol):
+    """@24 CA2 CA3 registro de eventos; `event` debe estar en AUDIT_EVENTS."""
+
+    def record(
+        self,
+        event: str,
+        *,
+        actor_id: uuid.UUID | None,
+        target: str | None,
+        ip_hash: str | None,
+    ) -> None: ...
+
+
+def validate_audit_event(event: str) -> str:
+    """@24 CA3 evento fuera de AUDIT_EVENTS → ValueError sin el valor recibido."""
+    if event not in AUDIT_EVENTS:
+        raise ValueError("unknown audit event")
+    return event
+
+
+def is_active(session: Session, now: datetime) -> bool:
+    """@24 CA3 no revocada y antes de los dos vencimientos."""
+    return (
+        session.revoked_at is None
+        and session.expires_at > now
+        and session.absolute_expires_at > now
+    )
