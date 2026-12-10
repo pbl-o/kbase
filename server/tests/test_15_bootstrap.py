@@ -99,12 +99,38 @@ def _assert_failed(caplog, code: str) -> None:
     assert all(r.levelno == logging.WARNING for r in caplog.records if r.name == LOGGER)
 
 
+AUTH_SECRET = "secreto-sintetico-de-prueba-0123456789abcdef"
+AUTH_EMAIL = "ana@example.test"
+AUTH_PW = "Contrasena-sintetica-1"
+AUTH_ORIGIN = "http://localhost:3000"
+
+
 def _post(service, question: str):
+    """@25 CA8 POST /chat/stream con Auth de dobles, sesión creada con Auth.login y Origin permitido."""
+    from fake_repos import InMemoryAuditRepo, InMemorySessionRepo, InMemoryUserRepo
     from fastapi.testclient import TestClient
 
+    import auth as auth_mod
+
     main = importlib.import_module("main")
-    client = TestClient(main.create_app(service))
-    return client.post("/chat/stream", json={"question": question})
+    users = InMemoryUserRepo()
+    users.create(AUTH_EMAIL, auth_mod.hash_password(AUTH_PW), ["user"])
+    auth = auth_mod.Auth(
+        users,
+        InMemorySessionRepo(),
+        InMemoryAuditRepo(),
+        secret=AUTH_SECRET,
+        invalid_credentials_message="texto-sintetico-credenciales",
+    )
+    _user, token = auth.login(AUTH_EMAIL, AUTH_PW, previous_token=None, ip=None)
+    client = TestClient(
+        main.create_app(service, auth, allowed_origins=frozenset({AUTH_ORIGIN}))
+    )
+    return client.post(
+        "/chat/stream",
+        json={"question": question},
+        headers={"Origin": AUTH_ORIGIN, "Cookie": f"{auth_mod.SESSION_COOKIE}={token}"},
+    )
 
 
 def _parse_sse(text: str) -> list[tuple[str, dict]]:
@@ -386,21 +412,34 @@ def test_15_ca7_log_has_only_code_no_key_or_paths(tmp_path, caplog, monkeypatch)
 
 
 def test_15_ca8_main_app_503_without_key(monkeypatch):
-    """@15 CA8 main.app = create_app(build_service()) from os.environ; no key -> 503."""
+    """@15 CA8 @25 CA8 main.app from os.environ; no key/DB/secret -> 503 chat and auth."""
     from fastapi.testclient import TestClient
 
     src = (REPO / "server" / "main.py").read_text(encoding="utf-8")
-    assert "create_app(build_service())" in src
+    assert (
+        "app = create_app(build_service(), build_auth(), "
+        "allowed_origins=build_allowed_origins())"
+    ) in src.splitlines()
     for name in ("main.py", "bootstrap.py"):
         code = (REPO / "server" / name).read_text(encoding="utf-8")
         assert "dotenv" not in code and "'.env'" not in code and '".env"' not in code
 
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    monkeypatch.delenv("KB_CHAIN", raising=False)
+    for name in (
+        "DATABASE_URL",
+        "SESSION_SECRET",
+        "KB_ALLOWED_ORIGINS",
+        "GEMINI_API_KEY",
+        "KB_CHAIN",
+    ):
+        monkeypatch.delenv(name, raising=False)
     main = importlib.reload(importlib.import_module("main"))
-    resp = TestClient(main.app).post("/chat/stream", json={"question": "hola"})
+    client = TestClient(main.app)
+    resp = client.post("/chat/stream", json={"question": "hola"})
     assert resp.status_code == 503
     assert resp.json() == {"error": "chat_unavailable"}
+    resp = client.get("/v1/me")
+    assert resp.status_code == 503
+    assert resp.json() == {"error": "auth_unavailable"}
 
 
 # --- CA9 ---------------------------------------------------------------------

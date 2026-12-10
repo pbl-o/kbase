@@ -4,6 +4,7 @@
 Failures become a fixed code logged on `kb.bootstrap`; the app then answers
 503 `chat_unavailable`. Logs never carry keys, paths or exception text.
 @24 CA14 `build_auth` assembles the Postgres-backed `Auth` the same way.
+@25 CA5 `build_allowed_origins` parses KB_ALLOWED_ORIGINS (fails closed).
 """
 
 # @15 CA1
@@ -11,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -65,7 +67,13 @@ BOOTSTRAP_CODES: tuple[str, ...] = (
     "missing_database_url",
     "missing_session_secret",
     "session_secret_invalid",
+    # @25 CA5
+    "allowed_origins_invalid",
 )
+
+# @25 CA5 D1 default and accepted shape of KB_ALLOWED_ORIGINS entries
+DEFAULT_ALLOWED_ORIGIN: str = "http://localhost:3000"
+_ORIGIN_RE = re.compile(r"^https?://[a-z0-9.-]+(:[0-9]{1,5})?$")
 
 
 class BootstrapError(Exception):
@@ -250,3 +258,21 @@ def build_auth(
     except Exception:  # noqa: BLE001 - never crash the app at import (CA14)
         LOGGER.warning("bootstrap_failed code=%s", "messages_invalid")
         return None
+
+
+def build_allowed_origins(env: Mapping[str, str] | None = None) -> frozenset[str]:
+    """@25 CA5 D1 exact origins for the protected POSTs; invalid entries dropped.
+
+    Missing or blank -> {DEFAULT_ALLOWED_ORIGIN}. Any dropped entry logs a single
+    `allowed_origins_invalid` (never the value); none left -> frozenset() (403).
+    """
+    if env is None:
+        env = os.environ
+    raw = env.get("KB_ALLOWED_ORIGINS", "")
+    if not isinstance(raw, str) or not raw.strip():
+        return frozenset({DEFAULT_ALLOWED_ORIGIN})
+    entries = [entry.strip() for entry in raw.split(",")]
+    valid = frozenset(entry for entry in entries if _ORIGIN_RE.fullmatch(entry))
+    if any(not _ORIGIN_RE.fullmatch(entry) for entry in entries):
+        LOGGER.warning("bootstrap_failed code=%s", "allowed_origins_invalid")
+    return valid
