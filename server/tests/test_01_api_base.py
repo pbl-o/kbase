@@ -58,7 +58,8 @@ def test_01_ca1_dependencies_and_uv_settings():
     data = _load_pyproject()
 
     deps = {_package_name(d) for d in data["project"]["dependencies"]}
-    assert deps == {"fastapi", "pyyaml", "httpx"}  # @04 CA13 · @14 CA21 httpx a runtime
+    # @04 CA13 · @14 CA21 httpx a runtime · @23 CA5 psycopg
+    assert deps == {"fastapi", "pyyaml", "httpx", "psycopg", "argon2-cffi"}  # @24 CA15
 
     dev = {_package_name(d) for d in data["dependency-groups"]["dev"]}
     assert dev == {"pytest", "ruff"}  # @14 CA21 httpx pasa a runtime

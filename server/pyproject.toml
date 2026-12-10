@@ -4,7 +4,7 @@ name = "kb-beta-api"
 version = "0.0.0"
 requires-python = ">=3.12,<3.14"
 # @04 CA13
-dependencies = ["fastapi", "pyyaml", "httpx"]  # @14 CA21
+dependencies = ["fastapi", "pyyaml", "httpx", "psycopg[binary]", "argon2-cffi"]  # @14 CA21 · @23 CA5 · @24 CA15
 
 [dependency-groups]
 dev = ["pytest", "ruff"]

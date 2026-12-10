@@ -1,0 +1,23 @@
+# @22 CA1 solo Postgres local; la contraseña llega del entorno (make db-up)
+# Imagen fijada por tag mayor + digest (P3); el digest se actualiza a mano.
+services:
+  postgres:
+    image: "postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+    environment:
+      POSTGRES_USER: kb
+      POSTGRES_DB: kb
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD}"
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # Desde la imagen 18 el volumen va en /var/lib/postgresql (PGDATA=/var/lib/postgresql/18/docker).
+      - "pgdata:/var/lib/postgresql"
+      # ./initdb es relativo a esta carpeta (deploy/initdb); corre solo con el volumen vacío.
+      - "./initdb:/docker-entrypoint-initdb.d:ro"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kb -d kb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+volumes:
+  pgdata:

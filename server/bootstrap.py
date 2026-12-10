@@ -3,6 +3,7 @@
 @15 CA1-CA9. Never reads `.env`: the shell or compose exports the variables.
 Failures become a fixed code logged on `kb.bootstrap`; the app then answers
 503 `chat_unavailable`. Logs never carry keys, paths or exception text.
+@24 CA14 `build_auth` assembles the Postgres-backed `Auth` the same way.
 """
 
 # @15 CA1
@@ -10,18 +11,33 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
+import psycopg
+
 from answer import Answerer, AnswerError
+from auth import MIN_SESSION_SECRET_CHARS, Auth
 from chat import ChatService
 from config import Settings, load_settings
 from gaplog import LogWriter
 from gateway import Chain, ChainConfigError, Gateway, load_chains
-from messages import MessageCatalog, MessageCatalogError, load_messages
+from messages import (
+    MessageCatalog,
+    MessageCatalogError,
+    MissingMessageError,
+    load_messages,
+)
 from navigator import Navigator, NavigatorError
 from providers.base import Provider
 from providers.gemini import GeminiProvider
+from repos_pg import (
+    PostgresAuditRepo,
+    PostgresSessionRepo,
+    PostgresUserRepo,
+    SharedConnection,
+)
 from wiki_tools import WikiReader, WikiUnavailable
 
 LOGGER = logging.getLogger("kb.bootstrap")
@@ -45,6 +61,10 @@ BOOTSTRAP_CODES: tuple[str, ...] = (
     "prompts_unavailable",
     "wiki_unavailable",
     "logs_unavailable",
+    # @24 CA14
+    "missing_database_url",
+    "missing_session_secret",
+    "session_secret_invalid",
 )
 
 
@@ -177,5 +197,56 @@ def build_service(
             LOGGER.warning("bootstrap_failed code=%s chain=%s", error.code, error.chain)
         return None
     except Exception:  # noqa: BLE001 - never crash the app at import (CA6)
+        LOGGER.warning("bootstrap_failed code=%s", "messages_invalid")
+        return None
+
+
+def _build_auth(
+    env: Mapping[str, str], connect: Callable[..., psycopg.Connection] | None
+) -> Auth:
+    """@24 CA14 chequeos en orden; el primero que falla sale como BootstrapError."""
+    url = env.get("DATABASE_URL", "")
+    if not isinstance(url, str) or not url.strip():
+        raise BootstrapError("missing_database_url")
+    secret = env.get("SESSION_SECRET", "")
+    if not isinstance(secret, str) or not secret.strip():
+        raise BootstrapError("missing_session_secret")
+    if len(secret) < MIN_SESSION_SECRET_CHARS:
+        raise BootstrapError("session_secret_invalid")
+
+    settings = load_settings(env)
+    try:
+        message = load_messages(settings.messages_path).get("auth_invalid_credentials")
+    except (MessageCatalogError, MissingMessageError):
+        raise BootstrapError("messages_invalid") from None
+    if not isinstance(message, str) or not message.strip():
+        raise BootstrapError("messages_invalid")
+
+    # sin abrir la conexión: SharedConnection es perezosa
+    shared = SharedConnection(url, connect=connect or psycopg.connect)
+    return Auth(
+        PostgresUserRepo(shared),
+        PostgresSessionRepo(shared),
+        PostgresAuditRepo(shared),
+        secret=secret,
+        invalid_credentials_message=message,
+        lock=threading.Lock(),
+    )
+
+
+def build_auth(
+    env: Mapping[str, str] | None = None,
+    *,
+    connect: Callable[..., psycopg.Connection] | None = None,
+) -> Auth | None:
+    """@24 CA14 el Auth real sobre Postgres, o None y un WARNING con solo el código."""
+    if env is None:
+        env = os.environ
+    try:
+        return _build_auth(env, connect)
+    except BootstrapError as error:
+        LOGGER.warning("bootstrap_failed code=%s", error.code)
+        return None
+    except Exception:  # noqa: BLE001 - never crash the app at import (CA14)
         LOGGER.warning("bootstrap_failed code=%s", "messages_invalid")
         return None
