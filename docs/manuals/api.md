@@ -19,6 +19,8 @@ Manual vivo (antes `docs/reports/2026-12-07-api-manual.md`). Describe la API tal
 | `server/chat.py` | Orquesta una pregunta en eventos SSE y escribe los logs. | `ChatService.events`, `format_sse`, `validate_question` |
 | `server/gaplog.py` | `server/logs/traces.jsonl` y `server/logs/gaps.jsonl` (solo metadatos). | `LogWriter.record_trace`, `LogWriter.record_gap`, `ACCESS_ID_RE` |
 | `server/messages.py` | Catálogo de textos `server/messages/es-CL.yaml`. | `load_messages`, `MessageCatalog` |
+| `server/repos.py` | Tipos y protocolo del repositorio de usuarios (@23). Sin psycopg; email sin distinguir mayúsculas, solo roles `admin` y `user`. | `User`, `UserRepo`, `ROLES`, `normalize_email`, `DuplicateEmail`, `UnknownRole` |
+| `server/repos_pg.py` | Repositorio de usuarios sobre Postgres (@23). SQL parametrizado; no cierra la conexión que recibe. | `PostgresUserRepo` |
 | `server/eval_harness.py` | Evaluación (`make eval CHAIN= SPEC=`), resultados en `server/eval/results/`. | — |
 
 Recursos que pertenecen a `server/`: `server/prompts/`, `server/messages/`, `server/eval/`, `server/logs/` y `server/tests/` (pytest con la wiki sintética `server/tests/fixtures/wiki`). La wiki que se consulta vive aparte, en `wiki/` (ver `wiki/README.md`).
@@ -63,7 +65,7 @@ pnpm dev
 El client se corre desde `client/`, porque la página lee `../server/messages/es-CL.yaml`.
 
 ### Postgres local (@22)
-Solo para desarrollo, en `127.0.0.1:5433` (puerto 5433 en tu máquina para convivir con un Postgres local en 5432; dentro del contenedor sigue en 5432). Necesita Docker y `POSTGRES_PASSWORD` en `.env`. La app todavía no se conecta (eso llega con @30).
+Solo para desarrollo, en `127.0.0.1:5433` (puerto 5433 en tu máquina para convivir con un Postgres local en 5432; dentro del contenedor sigue en 5432). Necesita Docker y `POSTGRES_PASSWORD` en `.env`. La app todavía no se conecta: los repositorios los conecta @24 (`build_auth`) y las rutas que los usan llegan con @25.
 ```bash
 make db-up      # levanta solo el servicio postgres de deploy/compose.yaml
 make db-down    # lo detiene; el volumen pgdata y los datos se conservan
@@ -77,6 +79,16 @@ make db-reset   # destructivo: borra el volumen pgdata local y vuelve a levantar
   uv run --env-file .env --no-project docker compose -f deploy/compose.yaml exec postgres psql -U kb -d kb -c '\dt'
   ```
 - Las tres recetas validan `.env` igual que `make api-dev` y nunca muestran valores. Sin `POSTGRES_PASSWORD`, `docker compose` falla con `falta POSTGRES_PASSWORD` antes de crear el contenedor.
+
+### Pruebas de integración (@23)
+`make test` nunca usa Postgres. Las pruebas del repositorio contra la base local van aparte (las corre una persona, porque la receta lee `.env`):
+```bash
+make db-up
+make test-integration   # pytest sobre server/tests_integration
+```
+- Necesita `KB_TEST_DATABASE_URL` en `.env`, entre comillas, con el formato `postgresql://kb:<contraseña>@127.0.0.1:5433/kb` (la contraseña es la de `POSTGRES_PASSWORD`). `DATABASE_URL` usa el mismo formato.
+- Sin esa variable, falla con el texto de `integration_missing_test_db_url`. Con Postgres apagado o una URL errónea, falla con `test_db_connect_failed`; nunca muestra la URL ni la contraseña.
+- Cada test crea su propio esquema `test_<hex>`, corre ahí todos los `deploy/initdb/*.sql` y lo borra al terminar. Si una corrida se corta a la fuerza, puede quedar un esquema `test_<hex>` huérfano; `make db-reset` lo elimina.
 
 ## 4. Cómo revisarla
 - `make test`: pytest (`server/tests`) y Vitest (`client/`), sin red y con el LLM simulado (`server/tests/fakes.py`).
@@ -128,6 +140,7 @@ Se actualiza cuando una spec se aprueba (`planificado`) y cuando se implementa (
 | --- | --- | --- | --- |
 | `make api-dev` / `make web-dev` | Levantar la API inyectando el entorno (`make api-dev`) y el client sin secretos (`make web-dev`). | @21 | hecho |
 | `make db-up` / `make db-down` / `make db-reset` | Postgres local en compose con esquema inicial por SQL de inicio (solo con volumen vacío). | @22 | hecho |
+| `server/repos.py` · `server/repos_pg.py` · `make test-integration` | Repositorio de usuarios (doble en memoria y Postgres) y pruebas de integración contra el Postgres local. | @23 | hecho |
 | `server/` repositorio + migraciones SQL (Postgres) | Usuarios, roles, sesiones y eventos de auditoría detrás de un protocolo (doble en memoria para tests). | Postgres + repositorio | idea |
 | `POST /v1/auth/login`, `POST /v1/auth/logout`, `GET /v1/me` | Sesión por cookie `HttpOnly; Secure; SameSite=Lax`, rotación de id al iniciar sesión, CSRF. | login y sesiones | idea |
 | `require_role("admin")` · `GET /v1/admin/traces` · `GET /v1/admin/retrieval/coverage` | Auditoría del tráfico (solo metadatos) y backlog de vacíos para el Admin. | roles y auditoría | idea |
