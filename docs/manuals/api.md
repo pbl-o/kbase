@@ -33,6 +33,8 @@ Recursos que pertenecen a `server/`: `server/prompts/`, `server/messages/`, `ser
   - `KB_MESSAGES_PATH`: por defecto `server/messages/es-CL.yaml`.
 - `KB_API_URL` (client): destino del rewrite de `client/next.config.ts`. Por defecto `http://localhost:8000`.
 - `POSTGRES_PASSWORD` (@22): contraseña del Postgres local de `deploy/compose.yaml`. Va solo en `.env`, entre comillas. La imagen la usa únicamente al crear el volumen `pgdata`; si la cambias después, sigue valiendo la anterior hasta `make db-reset`.
+- `DATABASE_URL` (@23): URL de Postgres para la app. La declara @23 y la lee @24 al conectar los repositorios. Va solo en `.env`, entre comillas; en local apunta al puerto 5433 (formato en §3).
+- `KB_TEST_DATABASE_URL` (@23): URL de la base que usa `make test-integration`. Va solo en `.env`, entre comillas. Los tests solo crean y borran sus propios esquemas `test_<hex>`, así que puede apuntar a la misma base local.
 
 > **Rutas viejas en `.env`:** un `.env` escrito antes de @19 puede traer `KB_LOGS_DIR=logs` o `KB_WIKI_DIR=demo/wiki`, que ya no existen. Bórralas, o cámbialas a `server/logs` y `wiki/demo` (R-env-stale en `docs/RISKS.md`).
 

@@ -164,10 +164,10 @@ def test_22_ca2_phony_and_frozen_targets():
 
 
 def test_22_ca2_test_21_env_targets_extended():
-    """@22 CA2 ENV_TARGETS de test_21 es exactamente {api-dev, db-up, db-down, db-reset}."""
+    """@22 CA2 ENV_TARGETS de test_21 incluye {api-dev, db-up, db-down, db-reset} (@23 CA7)."""
     import test_21_secrets_stage1 as t21
 
-    assert t21.ENV_TARGETS == {"api-dev", "db-up", "db-down", "db-reset"}
+    assert {"api-dev", "db-up", "db-down", "db-reset"} <= t21.ENV_TARGETS
 
 
 # --------------------------------------------------------------------------- CA3
@@ -246,5 +246,3 @@ def test_22_ca5_manual_and_env_example():
         and example[i + 1] == "POSTGRES_PASSWORD="
     ]
     assert len(pairs) == 1, example
-    assert "DATABASE_URL" not in example_text
-    assert "KB_TEST_DATABASE_URL" not in example_text
