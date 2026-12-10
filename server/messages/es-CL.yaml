@@ -45,3 +45,6 @@ chat_connection_failed: "Se perdió la conexión. Inténtalo de nuevo."
 
 # @23 CA6
 integration_missing_test_db_url: "Falta KB_TEST_DATABASE_URL en .env: las pruebas de integración necesitan la base de pruebas (ver docs/manuals/api.md §3)."
+
+# @24 CA14
+auth_invalid_credentials: "El email o la contraseña no son correctos."

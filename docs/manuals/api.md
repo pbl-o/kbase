@@ -7,7 +7,7 @@ Manual vivo (antes `docs/reports/2026-12-07-api-manual.md`). Describe la API tal
 | Módulo | Responsabilidad | Símbolos clave |
 | --- | --- | --- |
 | `server/main.py` | App FastAPI y ruta `POST /chat/stream`. Responde 503 sin servicio y 422 con pregunta inválida. | `create_app`, `app` |
-| `server/bootstrap.py` | Arma las piezas reales desde `os.environ` y aplica el guard de la regla 8. | `build_components`, `build_service`, `BootstrapError`, `BOOTSTRAP_CODES`, `SYNTHETIC_WIKI_DIRS` |
+| `server/bootstrap.py` | Arma las piezas reales desde `os.environ` y aplica el guard de la regla 8. Desde @24 arma también `Auth` sobre Postgres (sin abrir la conexión al arrancar). | `build_components`, `build_service`, `build_auth`, `BootstrapError`, `BOOTSTRAP_CODES`, `SYNTHETIC_WIKI_DIRS` |
 | `server/config.py` | Resuelve las rutas desde las variables `KB_*`. | `load_settings`, `Settings` |
 | `server/gateway.py` + `server/chains.yaml` | Cadenas y failover; es el único punto de llamada a modelos. | `load_chains`, `Gateway.call`, `RESTART`, `GatewayUnavailable` |
 | `server/providers/base.py` | Errores de proveedor y reglas de failover. | `ProviderError` y subclases, `retry_reason`, `failure_reason`, `Provider` |
@@ -19,8 +19,9 @@ Manual vivo (antes `docs/reports/2026-12-07-api-manual.md`). Describe la API tal
 | `server/chat.py` | Orquesta una pregunta en eventos SSE y escribe los logs. | `ChatService.events`, `format_sse`, `validate_question` |
 | `server/gaplog.py` | `server/logs/traces.jsonl` y `server/logs/gaps.jsonl` (solo metadatos). | `LogWriter.record_trace`, `LogWriter.record_gap`, `ACCESS_ID_RE` |
 | `server/messages.py` | Catálogo de textos `server/messages/es-CL.yaml`. | `load_messages`, `MessageCatalog` |
-| `server/repos.py` | Tipos y protocolo del repositorio de usuarios (@23). Sin psycopg; email sin distinguir mayúsculas, solo roles `admin` y `user`. | `User`, `UserRepo`, `ROLES`, `normalize_email`, `DuplicateEmail`, `UnknownRole` |
-| `server/repos_pg.py` | Repositorio de usuarios sobre Postgres (@23). SQL parametrizado; no cierra la conexión que recibe. | `PostgresUserRepo` |
+| `server/repos.py` | Tipos y protocolos de los repositorios de usuarios (@23), sesiones y auditoría (@24). Sin psycopg; email sin distinguir mayúsculas, solo roles `admin` y `user`. | `User`, `UserRepo`, `ROLES`, `normalize_email`, `DuplicateEmail`, `UnknownRole`, `Session`, `SessionRepo`, `AuditRepo`, `AUDIT_EVENTS` |
+| `server/repos_pg.py` | Repositorios sobre Postgres (@23, @24). SQL parametrizado; no cierran la conexión que reciben. `SharedConnection` abre una sola conexión perezosa y la reabre si se cae. | `PostgresUserRepo`, `PostgresSessionRepo`, `PostgresAuditRepo`, `SharedConnection` |
+| `server/auth.py` | Lógica de login sin HTTP (@24): contraseñas argon2id, token de sesión (en la tabla solo su sha256), `access_id` e `ip_hash` con HMAC, sesiones de 8 h de inactividad y 24 h de tope, máximo 20 activas por usuario. Las rutas HTTP son de @25. | `Auth.login`, `Auth.resolve`, `Auth.logout`, `CurrentUser`, `hash_password`, `verify_password`, `derive_access_id`, `AuthUnavailable`, `InvalidLogin` |
 | `server/eval_harness.py` | Evaluación (`make eval CHAIN= SPEC=`), resultados en `server/eval/results/`. | — |
 
 Recursos que pertenecen a `server/`: `server/prompts/`, `server/messages/`, `server/eval/`, `server/logs/` y `server/tests/` (pytest con la wiki sintética `server/tests/fixtures/wiki`). La wiki que se consulta vive aparte, en `wiki/` (ver `wiki/README.md`).
@@ -36,6 +37,8 @@ Recursos que pertenecen a `server/`: `server/prompts/`, `server/messages/`, `ser
 - `KB_API_URL` (client): destino del rewrite de `client/next.config.ts`. Por defecto `http://localhost:8000`.
 - `POSTGRES_PASSWORD` (@22): contraseña del Postgres local de `deploy/compose.yaml`. Va solo en `.env`, entre comillas. La imagen la usa únicamente al crear el volumen `pgdata`; si la cambias después, sigue valiendo la anterior hasta `make db-reset`.
 - `DATABASE_URL` (@23): URL de Postgres para la app. La declara @23 y la lee @24 al conectar los repositorios. Va solo en `.env`, entre comillas; en local apunta al puerto 5433 (formato en §3).
+- `SESSION_SECRET` (@24): llave HMAC para `access_id` e `ip_hash`, de 32 caracteres o más. Va solo en `.env`, entre comillas. Sin ella, `build_auth` falla con `missing_session_secret` (o `session_secret_invalid` si es corta). No firma el token de sesión: el token es aleatorio y en la tabla va su sha256.
+  - **Ojo al rotar `SESSION_SECRET`:** cambian todos los `access_id` (y los `ip_hash`), así que las trazas y vacíos nuevos ya no se pueden unir con los anteriores del mismo usuario; las sesiones abiertas siguen valiendo.
 - `KB_TEST_DATABASE_URL` (@23): URL de la base que usa `make test-integration`. Va solo en `.env`, entre comillas. Los tests solo crean y borran sus propios esquemas `test_<hex>`, así que puede apuntar a la misma base local.
 
 > **Rutas viejas en `.env`:** un `.env` escrito antes de @19 puede traer `KB_LOGS_DIR=logs` o `KB_WIKI_DIR=demo/wiki`, que ya no existen. Bórralas, o cámbialas a `server/logs` y `wiki/demo` (R-env-stale en `docs/RISKS.md`).
@@ -116,6 +119,7 @@ Un 503 `{"error":"chat_unavailable"}` significa que el arranque falló. El log d
 | `free_chain_requires_synthetic_wiki` | `KB_WIKI_DIR` apunta a una wiki no sintética (`wiki/official`, una ruta vieja como `demo/wiki`, o un symlink). | Usa `wiki/demo` o quita la variable. |
 | `logs_unavailable` | La carpeta de logs no existe o no se puede escribir. Suele ser un `KB_LOGS_DIR=logs` viejo en `.env`. | Borra la variable (el valor por defecto es `server/logs`). |
 | `wiki_unavailable` | La carpeta de la wiki no existe. | Revisa `KB_WIKI_DIR`. |
+| `missing_database_url` / `missing_session_secret` / `session_secret_invalid` (@24) | `build_auth` no encontró `DATABASE_URL` o `SESSION_SECRET`, o el secreto tiene menos de 32 caracteres. Se informa solo el primero en ese orden. | Revisa `.env` (valores entre comillas). Para comprobar sin mostrar: `[ -n "$SESSION_SECRET" ] && echo ok`. |
 | `messages_invalid` / `prompts_unavailable` / `chains_invalid` / `chain_unknown` / `provider_without_adapter` | Textos, prompts o cadenas mal formados, o un `KB_CHAIN` inexistente. | Corre `make test`: los tests de @04, @08, @11 y @15 señalan el archivo. |
 
 Otras fallas:
@@ -142,6 +146,7 @@ Se actualiza cuando una spec se aprueba (`planificado`) y cuando se implementa (
 | `make api-dev` / `make web-dev` | Levantar la API inyectando el entorno (`make api-dev`) y el client sin secretos (`make web-dev`). | @21 | hecho |
 | `make db-up` / `make db-down` / `make db-reset` | Postgres local en compose con esquema inicial por SQL de inicio (solo con volumen vacío). | @22 | hecho |
 | `server/repos.py` · `server/repos_pg.py` · `make test-integration` | Repositorio de usuarios (doble en memoria y Postgres) y pruebas de integración contra el Postgres local. | @23 | hecho |
+| `server/auth.py` · `deploy/initdb/0002_sessions_audit.sql` | Sesiones y auditoría (tablas, repositorios, doble en memoria) y lógica de login/resolve/logout sin HTTP. | @24 | hecho |
 | `server/` repositorio + migraciones SQL (Postgres) | Usuarios, roles, sesiones y eventos de auditoría detrás de un protocolo (doble en memoria para tests). | Postgres + repositorio | idea |
 | `POST /v1/auth/login`, `POST /v1/auth/logout`, `GET /v1/me` | Sesión por cookie `HttpOnly; Secure; SameSite=Lax`, rotación de id al iniciar sesión, CSRF. | login y sesiones | idea |
 | `require_role("admin")` · `GET /v1/admin/traces` · `GET /v1/admin/retrieval/coverage` | Auditoría del tráfico (solo metadatos) y backlog de vacíos para el Admin. | roles y auditoría | idea |
