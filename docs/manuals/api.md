@@ -87,6 +87,7 @@ make db-up
 make test-integration   # pytest sobre server/tests_integration
 ```
 - Necesita `KB_TEST_DATABASE_URL` en `.env`, entre comillas, con el formato `postgresql://kb:<contraseña>@127.0.0.1:5433/kb` (la contraseña es la de `POSTGRES_PASSWORD`). `DATABASE_URL` usa el mismo formato.
+- **Caracteres especiales en la contraseña:** dentro de la URL, `@ : / ? # % [ ]` y el espacio tienen significado (por ejemplo, la `@` separa la contraseña del host), y las comillas de `.env` no lo evitan. Usa una contraseña de solo letras y números (`python3 -c "import secrets; print(secrets.token_hex(24))"`, en tu terminal) o codifica esos caracteres solo en la URL (`@` → `%40`). Si cambias `POSTGRES_PASSWORD`, corre `make db-reset`: la imagen solo la toma al crear el volumen. Una URL mal partida también falla con `test_db_connect_failed`.
 - Sin esa variable, falla con el texto de `integration_missing_test_db_url`. Con Postgres apagado o una URL errónea, falla con `test_db_connect_failed`; nunca muestra la URL ni la contraseña.
 - Cada test crea su propio esquema `test_<hex>`, corre ahí todos los `deploy/initdb/*.sql` y lo borra al terminar. Si una corrida se corta a la fuerza, puede quedar un esquema `test_<hex>` huérfano; `make db-reset` lo elimina.
 
