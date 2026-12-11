@@ -6,8 +6,9 @@ Manual vivo (antes `docs/reports/2026-12-07-api-manual.md`). Describe la API tal
 
 | Módulo | Responsabilidad | Símbolos clave |
 | --- | --- | --- |
-| `server/main.py` | App FastAPI y ruta `POST /chat/stream`. Responde 503 sin servicio y 422 con pregunta inválida. | `create_app`, `app` |
-| `server/bootstrap.py` | Arma las piezas reales desde `os.environ` y aplica el guard de la regla 8. Desde @24 arma también `Auth` sobre Postgres (sin abrir la conexión al arrancar). | `build_components`, `build_service`, `build_auth`, `BootstrapError`, `BOOTSTRAP_CODES`, `SYNTHETIC_WIKI_DIRS` |
+| `server/main.py` | App FastAPI: `POST /chat/stream` (exige `Origin` permitido y sesión desde @25), `POST /v1/auth/login`, `POST /v1/auth/logout` y `GET /v1/me` (@25). Guarda `auth` y `allowed_origins` en `app.state`. | `create_app`, `app`, `DEFAULT_ALLOWED_ORIGINS` |
+| `server/deps.py` | Dependencias de las rutas (@25): revisión de `Origin`, sesión por cookie `kb_session`, lectura del cuerpo y errores `{"error": …}`. Las rutas de login, logout y `/v1/me` corren en el pool de hilos (argon2 y Postgres nunca en el bucle de eventos). | `ApiError`, `require_auth`, `require_chat_auth`, `require_origin`, `read_json_body`, `current_user`, `chat_user`, `client_ip` |
+| `server/bootstrap.py` | Arma las piezas reales desde `os.environ` y aplica el guard de la regla 8. Desde @24 arma también `Auth` sobre Postgres (sin abrir la conexión al arrancar); desde @25 lee `KB_ALLOWED_ORIGINS`. | `build_components`, `build_service`, `build_auth`, `build_allowed_origins`, `BootstrapError`, `BOOTSTRAP_CODES`, `SYNTHETIC_WIKI_DIRS` |
 | `server/config.py` | Resuelve las rutas desde las variables `KB_*`. | `load_settings`, `Settings` |
 | `server/gateway.py` + `server/chains.yaml` | Cadenas y failover; es el único punto de llamada a modelos. | `load_chains`, `Gateway.call`, `RESTART`, `GatewayUnavailable` |
 | `server/providers/base.py` | Errores de proveedor y reglas de failover. | `ProviderError` y subclases, `retry_reason`, `failure_reason`, `Provider` |
@@ -21,7 +22,7 @@ Manual vivo (antes `docs/reports/2026-12-07-api-manual.md`). Describe la API tal
 | `server/messages.py` | Catálogo de textos `server/messages/es-CL.yaml`. | `load_messages`, `MessageCatalog` |
 | `server/repos.py` | Tipos y protocolos de los repositorios de usuarios (@23), sesiones y auditoría (@24). Sin psycopg; email sin distinguir mayúsculas, solo roles `admin` y `user`. | `User`, `UserRepo`, `ROLES`, `normalize_email`, `DuplicateEmail`, `UnknownRole`, `Session`, `SessionRepo`, `AuditRepo`, `AUDIT_EVENTS` |
 | `server/repos_pg.py` | Repositorios sobre Postgres (@23, @24). SQL parametrizado; no cierran la conexión que reciben. `SharedConnection` abre una sola conexión perezosa y la reabre si se cae. | `PostgresUserRepo`, `PostgresSessionRepo`, `PostgresAuditRepo`, `SharedConnection` |
-| `server/auth.py` | Lógica de login sin HTTP (@24): contraseñas argon2id, token de sesión (en la tabla solo su sha256), `access_id` e `ip_hash` con HMAC, sesiones de 8 h de inactividad y 24 h de tope, máximo 20 activas por usuario. Las rutas HTTP son de @25. | `Auth.login`, `Auth.resolve`, `Auth.logout`, `CurrentUser`, `hash_password`, `verify_password`, `derive_access_id`, `AuthUnavailable`, `InvalidLogin` |
+| `server/auth.py` | Lógica de login sin HTTP (@24): contraseñas argon2id, token de sesión (en la tabla solo su sha256), `access_id` e `ip_hash` con HMAC, sesiones de 8 h de inactividad y 24 h de tope, máximo 20 activas por usuario. Las rutas HTTP están en `server/main.py` (@25). | `Auth.login`, `Auth.resolve`, `Auth.logout`, `CurrentUser`, `hash_password`, `verify_password`, `derive_access_id`, `AuthUnavailable`, `InvalidLogin` |
 | `server/eval_harness.py` | Evaluación (`make eval CHAIN= SPEC=`), resultados en `server/eval/results/`. | — |
 
 Recursos que pertenecen a `server/`: `server/prompts/`, `server/messages/`, `server/eval/`, `server/logs/` y `server/tests/` (pytest con la wiki sintética `server/tests/fixtures/wiki`). La wiki que se consulta vive aparte, en `wiki/` (ver `wiki/README.md`).
@@ -39,6 +40,7 @@ Recursos que pertenecen a `server/`: `server/prompts/`, `server/messages/`, `ser
 - `DATABASE_URL` (@23): URL de Postgres para la app. La declara @23 y la lee @24 al conectar los repositorios. Va solo en `.env`, entre comillas; en local apunta al puerto 5433 (formato en §3).
 - `SESSION_SECRET` (@24): llave HMAC para `access_id` e `ip_hash`, de 32 caracteres o más. Va solo en `.env`, entre comillas. Sin ella, `build_auth` falla con `missing_session_secret` (o `session_secret_invalid` si es corta). No firma el token de sesión: el token es aleatorio y en la tabla va su sha256.
   - **Ojo al rotar `SESSION_SECRET`:** cambian todos los `access_id` (y los `ip_hash`), así que las trazas y vacíos nuevos ya no se pueden unir con los anteriores del mismo usuario; las sesiones abiertas siguen valiendo.
+- `KB_ALLOWED_ORIGINS` (@25): orígenes exactos (esquema, host y puerto, sin barra final) aceptados en `Origin` por los POST de `/v1/auth/*` y `/chat/stream`, separados por coma. Sin valor (o vacía) vale `http://localhost:3000`. Las entradas mal formadas se descartan y el log dice `bootstrap_failed code=allowed_origins_invalid`; si no queda ninguna válida, todos esos POST responden 403 (falla cerrado).
 - `KB_TEST_DATABASE_URL` (@23): URL de la base que usa `make test-integration`. Va solo en `.env`, entre comillas. Los tests solo crean y borran sus propios esquemas `test_<hex>`, así que puede apuntar a la misma base local.
 
 > **Rutas viejas en `.env`:** un `.env` escrito antes de @19 puede traer `KB_LOGS_DIR=logs` o `KB_WIKI_DIR=demo/wiki`, que ya no existen. Bórralas, o cámbialas a `server/logs` y `wiki/demo` (R-env-stale en `docs/RISKS.md`).
@@ -97,10 +99,16 @@ make test-integration   # pytest sobre server/tests_integration
 ## 4. Cómo revisarla
 - `make test`: pytest (`server/tests`) y Vitest (`client/`), sin red y con el LLM simulado (`server/tests/fakes.py`).
 - `make lint`: ruff, prettier, tsc.
-- Prueba manual del stream:
+- Prueba manual de sesión y stream (@25; requiere `DATABASE_URL`, `SESSION_SECRET` y un usuario en la base local). La cookie `kb_session` es `Secure`: `curl` la guarda igual con `-c`/`-b` en `localhost`.
   ```bash
-  curl -N -X POST localhost:8000/chat/stream -H 'content-type: application/json' \
-       -d '{"question":"¿Cuánto pesa un beagle?"}'
+  O='Origin: http://localhost:3000'
+  curl -i -c /tmp/kb.cookies -X POST localhost:8000/v1/auth/login -H "$O" \
+       -H 'content-type: application/json' -d '{"email":"tu@correo","password":"…"}'
+  curl -b /tmp/kb.cookies localhost:8000/v1/me
+  curl -N -b /tmp/kb.cookies -X POST localhost:8000/chat/stream -H "$O" \
+       -H 'content-type: application/json' -d '{"question":"¿Cuánto pesa un beagle?"}'
+  curl -i -b /tmp/kb.cookies -X POST localhost:8000/v1/auth/logout -H "$O"
+  rm /tmp/kb.cookies   # el archivo guarda un token de sesión válido
   ```
   Cada evento llega como `event: <nombre>` + `data: <json>` + línea en blanco (`format_sse`).
 
@@ -111,7 +119,7 @@ make test-integration   # pytest sobre server/tests_integration
 - **`restart` a mitad del stream:** un proveedor falló después de emitir tokens y el siguiente regeneró la respuesta. Es normal en `beta_free`.
 
 ## 6. Diagnóstico de fallas
-Un 503 `{"error":"chat_unavailable"}` significa que el arranque falló. El log de la API dice `bootstrap_failed code=<código>`:
+Un 503 `{"error":"chat_unavailable"}` (chat) o `{"error":"auth_unavailable"}` (`/v1/auth/*`, `/v1/me`) significa que el arranque falló o que Postgres no responde. El log de la API dice `bootstrap_failed code=<código>`:
 
 | Código | Causa habitual | Arreglo |
 | --- | --- | --- |
@@ -120,10 +128,23 @@ Un 503 `{"error":"chat_unavailable"}` significa que el arranque falló. El log d
 | `logs_unavailable` | La carpeta de logs no existe o no se puede escribir. Suele ser un `KB_LOGS_DIR=logs` viejo en `.env`. | Borra la variable (el valor por defecto es `server/logs`). |
 | `wiki_unavailable` | La carpeta de la wiki no existe. | Revisa `KB_WIKI_DIR`. |
 | `missing_database_url` / `missing_session_secret` / `session_secret_invalid` (@24) | `build_auth` no encontró `DATABASE_URL` o `SESSION_SECRET`, o el secreto tiene menos de 32 caracteres. Se informa solo el primero en ese orden. | Revisa `.env` (valores entre comillas). Para comprobar sin mostrar: `[ -n "$SESSION_SECRET" ] && echo ok`. |
+| `allowed_origins_invalid` (@25) | Alguna entrada de `KB_ALLOWED_ORIGINS` no tiene la forma `http(s)://host[:puerto]` en minúsculas. Se descarta; si no queda ninguna, todo POST protegido da 403. | Corrige la lista (sin barra final ni mayúsculas). |
 | `messages_invalid` / `prompts_unavailable` / `chains_invalid` / `chain_unknown` / `provider_without_adapter` | Textos, prompts o cadenas mal formados, o un `KB_CHAIN` inexistente. | Corre `make test`: los tests de @04, @08, @11 y @15 señalan el archivo. |
 
 Otras fallas:
 - **422** `invalid_question` o `question_too_long`: pregunta vacía, mal formada o de más de 1000 caracteres.
+- **Rutas de sesión (@25):**
+
+  | Ruta | Éxito | Errores (`{"error": …}`) |
+  | --- | --- | --- |
+  | `POST /v1/auth/login` (`{"email","password"}`) | 200 `{"access_id","roles"}` + cookie `kb_session` (`HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=86400`) | 403 `csrf_rejected` · 422 `invalid_login` · 401 `invalid_credentials` (con `message`, igual para email inexistente, contraseña incorrecta o cuenta deshabilitada) · 503 `auth_unavailable` |
+  | `POST /v1/auth/logout` | 204 + cookie de borrado (`Max-Age=0`), también sin sesión | 403 `csrf_rejected` · 503 `auth_unavailable` |
+  | `GET /v1/me` (no exige `Origin`) | 200 `{"access_id","roles"}` | 401 `session_required` · 503 `auth_unavailable` |
+  | `POST /chat/stream` | SSE sin cambios | 503 `chat_unavailable` · 403 `csrf_rejected` · 401 `session_required` · 422 (como antes) |
+
+  - **403 `csrf_rejected`:** falta `Origin`, es `null` o no está exactamente en `KB_ALLOWED_ORIGINS`. Se revisa antes de leer el cuerpo.
+  - **401 `session_required`:** sin cookie `kb_session`, o la sesión venció, se revocó o el usuario está deshabilitado. Hasta @27 la página de chat muestra el error genérico (R-chat-401).
+  - Los roles y el `access_id` salen solo de la sesión; un `role` en el cuerpo, query, encabezado o cookie se ignora.
 - **Evento `error`:** muestra el texto fijo `chat_error`. La causa queda codificada en la traza (`retrieve_*`, `answer_*`, `message_unavailable`, `invalid_result`, `internal_error`, `client_disconnected`).
 - **Advertencia de `uv` sobre `VIRTUAL_ENV`:** la shell tiene un `.venv` viejo activo. `deactivate` o una terminal nueva.
 
@@ -148,9 +169,9 @@ Se actualiza cuando una spec se aprueba (`planificado`) y cuando se implementa (
 | `server/repos.py` · `server/repos_pg.py` · `make test-integration` | Repositorio de usuarios (doble en memoria y Postgres) y pruebas de integración contra el Postgres local. | @23 | hecho |
 | `server/auth.py` · `deploy/initdb/0002_sessions_audit.sql` | Sesiones y auditoría (tablas, repositorios, doble en memoria) y lógica de login/resolve/logout sin HTTP. | @24 | hecho |
 | `server/` repositorio + migraciones SQL (Postgres) | Usuarios, roles, sesiones y eventos de auditoría detrás de un protocolo (doble en memoria para tests). | Postgres + repositorio | idea |
-| `POST /v1/auth/login`, `POST /v1/auth/logout`, `GET /v1/me` | Sesión por cookie `HttpOnly; Secure; SameSite=Lax`, rotación de id al iniciar sesión, CSRF. | login y sesiones | idea |
+| `POST /v1/auth/login`, `POST /v1/auth/logout`, `GET /v1/me` · `server/deps.py` | Sesión por cookie `HttpOnly; Secure; SameSite=Lax`, rotación de id al iniciar sesión, CSRF por `Origin` (`KB_ALLOWED_ORIGINS`); `/chat/stream` exige sesión. | @25 | hecho |
 | `require_role("admin")` · `GET /v1/admin/traces` · `GET /v1/admin/retrieval/coverage` | Auditoría del tráfico (solo metadatos) y backlog de vacíos para el Admin. | roles y auditoría | idea |
-| `ChatService.events(question, access_id=…)` | `access_id` opaco por usuario en las trazas (hoy `None` en `server/main.py`). | login y sesiones | idea |
+| `ChatService.events(question, access_id=…)` | `access_id` opaco por usuario en las trazas y vacíos, tomado de la sesión en `server/main.py`. | @25 | hecho |
 | CLI de alta de usuarios (`create-user --role admin\|user`) | Alta del primer Admin, por terminal y con la contraseña pedida por prompt. | CLI de Admin | idea |
 | `WikiSource` (FS → HTTP) | La wiki como servicio de solo lectura. | wiki como servicio | idea |
 | Proveedor, modelo y tokens en las trazas · timeouts por capas · circuit breaker | Refactor del gateway. | refactor API | idea |
