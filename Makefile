@@ -1,4 +1,4 @@
-.PHONY: test lint eval api-dev web-dev db-up db-down db-reset test-integration
+.PHONY: test lint eval api-dev web-dev db-up db-down db-reset test-integration create-user
 test: # @01 CA4 @13 CA14 @19 CA7
 	@if [ -d server/tests ] && ls server/tests/test_*.py >/dev/null 2>&1; then cd server && uv run pytest -q -c pyproject.toml --rootdir=. tests; else echo "sin tests todavía"; fi
 	cd client && pnpm exec vitest run
@@ -31,3 +31,8 @@ test-integration: # @23 CA7 pytest contra Postgres local (KB_TEST_DATABASE_URL);
 	@test -f .env || (echo "falta .env en la raíz (ver .env.example)" && exit 2)
 	@out=$$(uv run --no-project --env-file .env true 2>&1); [ -z "$$out" ] || { echo "no se pudo cargar .env (revisa que los valores vayan entre comillas)"; exit 2; }
 	@cd server && exec uv run --env-file ../.env pytest -q -c pyproject.toml --rootdir=. tests_integration
+create-user: # @26 CA8 alta de usuarios por terminal; la contraseña la pide la CLI
+	@test -f .env || (echo "falta .env en la raíz (ver .env.example)" && exit 2)
+	@out=$$(uv run --no-project --env-file .env true 2>&1); [ -z "$$out" ] || { echo "no se pudo cargar .env (revisa que los valores vayan entre comillas)"; exit 2; }
+	@[ -n "$(EMAIL)" ] && [ -n "$(ROLE)" ] || (echo "uso: make create-user EMAIL=<email> ROLE=admin|user" && exit 2)
+	@cd server && exec uv run --env-file ../.env python -m admin_cli create-user --email "$(EMAIL)" --role "$(ROLE)"

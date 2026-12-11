@@ -48,3 +48,9 @@ integration_missing_test_db_url: "Falta KB_TEST_DATABASE_URL en .env: las prueba
 
 # @24 CA14
 auth_invalid_credentials: "El email o la contraseña no son correctos."
+
+# @26 CA3
+cli_password_prompt: "Escribe tu contraseña (mínimo 12 caracteres; no se mostrará en pantalla): "
+
+# @26 CA3
+cli_password_confirm_prompt: "Repite tu contraseña: "
