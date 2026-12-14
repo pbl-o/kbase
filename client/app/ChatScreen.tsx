@@ -31,7 +31,10 @@ export default function ChatScreen({ texts }: { texts: UiTexts }) {
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void sessionRef.current?.send(question);
+    void sessionRef.current?.send(question).then((result) => {
+      // @27 CA10 expired session: back to the login page, no error text
+      if (result === "session_required") window.location.assign("/login");
+    });
   }
 
   // D-4: Enter sends, Shift+Enter inserts a line break.

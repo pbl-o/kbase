@@ -252,7 +252,8 @@ export type StreamOutcome =
   | { kind: "invalid" }
   | { kind: "unavailable" }
   | { kind: "failed" }
-  | { kind: "aborted" };
+  | { kind: "aborted" }
+  | { kind: "session_required" }; // @27 CA10
 
 const ABORTED: unique symbol = Symbol("aborted");
 const COMPLETED: StreamOutcome = { kind: "completed" };
@@ -289,6 +290,9 @@ async function readErrorBody(response: Response): Promise<StreamOutcome> {
   }
   if (response.status === 503 && body.error === "chat_unavailable")
     return { kind: "unavailable" };
+  // @27 CA10 expired or missing session: the screen sends the person to /login
+  if (response.status === 401 && body.error === "session_required")
+    return { kind: "session_required" };
   return { kind: "failed" };
 }
 
