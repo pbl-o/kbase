@@ -96,10 +96,23 @@ make test-integration   # pytest sobre server/tests_integration
 - Sin esa variable, falla con el texto de `integration_missing_test_db_url`. Con Postgres apagado o una URL errónea, falla con `test_db_connect_failed`; nunca muestra la URL ni la contraseña.
 - Cada test crea su propio esquema `test_<hex>`, corre ahí todos los `deploy/initdb/*.sql` y lo borra al terminar. Si una corrida se corta a la fuerza, puede quedar un esquema `test_<hex>` huérfano; `make db-reset` lo elimina.
 
+### Alta de usuarios (@26)
+No hay usuarios por defecto ni registro abierto: el primer Admin y los User de prueba los crea una persona desde una terminal interactiva (la receta lee `.env`; sin terminal, la CLI corta con `tty_required` antes de pedir nada).
+```bash
+make db-up
+make create-user EMAIL=tu@correo ROLE=admin   # o ROLE=user
+```
+- Necesita `DATABASE_URL` y `SESSION_SECRET` (al menos 32 caracteres, el mismo que usa la API) en `.env`.
+- La contraseña se pide dos veces, sin eco, y debe tener entre 12 y 1024 caracteres (sin reglas de composición; los espacios cuentan). Nunca se pasa por argumento, variable de entorno ni tubería.
+- Éxito: `user_created access_id=<id> role=<rol>` (exit 0). Error: una sola línea `create_user_failed code=<código>`, sin email, contraseña ni URL. Códigos: `usage`, `missing_database_url`, `missing_session_secret`, `session_secret_invalid`, `messages_invalid`, `invalid_email`, `tty_required` (exit 2); `password_mismatch`, `password_length`, `email_taken`, `database_unavailable`, `audit_failed`, `unexpected` (exit 1); `interrupted` (Ctrl+C → 130, Ctrl+D → 1).
+- `audit_failed`: el usuario **quedó creado**, pero no se registró el evento `user_created`. No hay borrado por CLI; repetir el comando responde `email_taken`.
+- Si cortas con Ctrl+C mientras se guarda, repite el comando: `email_taken` indica que la cuenta sí se creó.
+
 ## 4. Cómo revisarla
 - `make test`: pytest (`server/tests`) y Vitest (`client/`), sin red y con el LLM simulado (`server/tests/fakes.py`).
 - `make lint`: ruff, prettier, tsc.
-- Prueba manual de sesión y stream (@25; requiere `DATABASE_URL`, `SESSION_SECRET` y un usuario en la base local). La cookie `kb_session` es `Secure`: `curl` la guarda igual con `-c`/`-b` en `localhost`.
+- Prueba manual del alta (@26): `make db-reset`, `make create-user EMAIL=… ROLE=admin` y `make create-user EMAIL=… ROLE=user` (§3); luego ambos entran con la prueba de sesión de abajo.
+- Prueba manual de sesión y stream (@25; requiere `DATABASE_URL`, `SESSION_SECRET` y un usuario creado con `make create-user`). La cookie `kb_session` es `Secure`: `curl` la guarda igual con `-c`/`-b` en `localhost`.
   ```bash
   O='Origin: http://localhost:3000'
   curl -i -c /tmp/kb.cookies -X POST localhost:8000/v1/auth/login -H "$O" \
@@ -172,7 +185,7 @@ Se actualiza cuando una spec se aprueba (`planificado`) y cuando se implementa (
 | `POST /v1/auth/login`, `POST /v1/auth/logout`, `GET /v1/me` · `server/deps.py` | Sesión por cookie `HttpOnly; Secure; SameSite=Lax`, rotación de id al iniciar sesión, CSRF por `Origin` (`KB_ALLOWED_ORIGINS`); `/chat/stream` exige sesión. | @25 | hecho |
 | `require_role("admin")` · `GET /v1/admin/traces` · `GET /v1/admin/retrieval/coverage` | Auditoría del tráfico (solo metadatos) y backlog de vacíos para el Admin. | roles y auditoría | idea |
 | `ChatService.events(question, access_id=…)` | `access_id` opaco por usuario en las trazas y vacíos, tomado de la sesión en `server/main.py`. | @25 | hecho |
-| CLI de alta de usuarios (`create-user --role admin\|user`) | Alta del primer Admin, por terminal y con la contraseña pedida por prompt. | CLI de Admin | idea |
+| CLI de alta de usuarios (`create-user --role admin\|user`) | Alta del primer Admin, por terminal y con la contraseña pedida por prompt. | @26 | hecho |
 | `WikiSource` (FS → HTTP) | La wiki como servicio de solo lectura. | wiki como servicio | idea |
 | Proveedor, modelo y tokens en las trazas · timeouts por capas · circuit breaker | Refactor del gateway. | refactor API | idea |
 

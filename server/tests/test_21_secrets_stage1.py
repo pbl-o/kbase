@@ -43,7 +43,14 @@ API_DEV_RECIPE = (
 WEB_DEV_RECIPE = ("\tcd client && pnpm dev",)
 
 # CA2: objetivos que pueden cargar el entorno. Cada plan posterior la amplía.
-ENV_TARGETS = {"api-dev", "db-up", "db-down", "db-reset", "test-integration"}  # @23 CA7
+ENV_TARGETS = {
+    "api-dev",
+    "db-up",
+    "db-down",
+    "db-reset",
+    "test-integration",
+    "create-user",
+}  # @23 CA7 @26 CA8
 
 # CA4: cabeceras y recetas congeladas (estado al aprobar @21).
 FROZEN_TARGETS = {
