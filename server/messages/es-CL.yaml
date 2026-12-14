@@ -54,3 +54,27 @@ cli_password_prompt: "Escribe tu contraseña (mínimo 12 caracteres; no se mostr
 
 # @26 CA3
 cli_password_confirm_prompt: "Repite tu contraseña: "
+
+# @27 CA11
+login_title: "Iniciar sesión"
+
+# @27 CA11
+login_email_label: "Correo electrónico"
+
+# @27 CA11
+login_password_label: "Contraseña"
+
+# @27 CA11
+login_submit_button: "Entrar"
+
+# @27 CA11
+login_empty_fields: "Ingresa tu correo y tu contraseña."
+
+# @27 CA11
+login_too_long: "El correo o la contraseña son demasiado largos."
+
+# @27 CA11
+login_unavailable: "No pudimos iniciar sesión en este momento. Inténtalo de nuevo en unos minutos."
+
+# @27 CA11
+session_unavailable: "No pudimos verificar tu sesión. Recarga la página en unos minutos."

@@ -50,7 +50,7 @@ export function deriveView(
   };
 }
 
-// @17 CA5 CA8
+// @17 CA5 CA8 @27 CA10
 export function outcomeMessage(
   outcome: StreamOutcome,
   texts: UiTexts,
@@ -58,6 +58,7 @@ export function outcomeMessage(
   switch (outcome.kind) {
     case "completed":
     case "aborted":
+    case "session_required": // @27 CA10 the screen redirects; no error text
       return null;
     case "too_long":
       return outcome.message;

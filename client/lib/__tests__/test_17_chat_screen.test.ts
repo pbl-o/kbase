@@ -526,6 +526,8 @@ describe("@17 CA5 texto para cada resultado del envío", () => {
     expect(outcomeMessage({ kind: "invalid" }, TX)).toBe("T-INV");
     expect(outcomeMessage({ kind: "unavailable" }, TX)).toBe("T-UNAV");
     expect(outcomeMessage({ kind: "failed" }, TX)).toBe("T-FAIL");
+    // @27 CA10 el 401 session_required no muestra texto (se navega a /login)
+    expect(outcomeMessage({ kind: "session_required" }, TX)).toBeNull();
   });
 });
 

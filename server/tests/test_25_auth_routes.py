@@ -789,7 +789,8 @@ def test_25_ca9_docs_risks_env_example():
         cells = _cells(line)
         if cells and cells[0] == "R-chat-401":
             row = " | ".join(cells)
-            assert "abierto" in cells, cells
+            # @27 CA13 la fila puede estar abierta o cerrada; su estado lo verifica
+            # test_27_ca13_risk_chat_401_closed. La mitigación conserva la frase.
             assert "se cierra con @27" in row, row
             break
     else:
