@@ -1,0 +1,104 @@
+"""Read-only Admin routes under /v1/admin/*: metadata only, never wiki text.
+
+@30 CA2 CA10-CA13 CA16 CA17. Routes are added straight to the app (not with
+`include_router`) so they stay visible as `APIRoute` in `app.routes` and the
+deny-by-default test can walk them. Order of answers: session (503/401), role
+(403), admin data (503), then the route itself; `admin_view` is recorded last,
+before any data is returned.
+"""
+
+# No `from __future__ import annotations`: FastAPI reads the real annotations.
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Annotated, Any
+
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import JSONResponse, Response
+
+from auth import AuthUnavailable, CurrentUser
+from deps import ApiError, client_ip
+from permissions import REQUIRE_ADMIN
+from wiki_tools import WikiIndexMissing, WikiReader
+
+_ADMIN_UNAVAILABLE = {"error": "admin_unavailable"}
+
+
+@dataclass(frozen=True)
+class AdminData:
+    """@30 CA13 what the Admin routes read: the logs folder and the loaded wiki."""
+
+    logs_dir: Path
+    wiki: WikiReader
+
+
+def _admin_data(request: Request) -> AdminData:
+    """@30 CA13 the app's AdminData, or 503 admin_unavailable."""
+    data = request.app.state.admin
+    if data is None:
+        raise ApiError(503, _ADMIN_UNAVAILABLE)
+    return data
+
+
+def _audited(request: Request, user: CurrentUser, body: dict[str, Any]) -> Response:
+    """@30 CA12 CA16 D4 record `admin_view`, then answer 200; no record, no data.
+
+    The response is encoded first: a body that fails to encode leaves no record.
+    """
+    response = JSONResponse(body)
+    try:
+        request.app.state.auth.record_event(
+            "admin_view",
+            actor_id=user.user_id,
+            target=request.scope["path"],  # no query, independent of Host
+            ip=client_ip(request),
+        )
+    except AuthUnavailable:
+        raise ApiError(503, {"error": "auth_unavailable"}) from None
+    return response
+
+
+def _safe_text(value: str) -> str:
+    """@30 CA10 file names that are not UTF-8 get `?` instead of breaking the JSON."""
+    return value.encode("utf-8", "replace").decode("utf-8")
+
+
+def wiki_status(
+    request: Request, user: Annotated[CurrentUser, Depends(REQUIRE_ADMIN)]
+) -> Response:
+    """@30 CA10 CA11 D3 GET /v1/admin/wiki: ids and relative paths, no titles or text."""
+    reader = _admin_data(request).wiki
+    try:
+        reader.read_index()
+        index_present = True
+    except WikiIndexMissing:
+        index_present = False
+    pages = [
+        {"id": page.id, "path": _safe_text(page.path)} for page in reader.list_pages()
+    ]
+    skipped = [
+        {"path": _safe_text(item.path), "reason": item.reason}
+        for item in reader.skipped
+    ]
+    return _audited(
+        request,
+        user,
+        {
+            "index_present": index_present,
+            "page_count": len(pages),
+            "pages": pages,
+            "skipped": skipped,
+        },
+    )
+
+
+def register_admin_routes(application: FastAPI) -> None:
+    """@30 CA2 CA3 every Admin route is GET and carries REQUIRE_ADMIN."""
+    for path, endpoint, name in (("/v1/admin/wiki", wiki_status, "admin.wiki"),):
+        application.add_api_route(
+            path,
+            endpoint,
+            methods=["GET"],
+            name=name,
+            dependencies=[Depends(REQUIRE_ADMIN)],
+            response_model=None,
+        )

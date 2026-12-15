@@ -65,7 +65,7 @@ def validate_roles(roles: Iterable[str]) -> frozenset[str]:
     return wanted
 
 
-# @24 CA2 eventos de auditoría; @30, @26 y @28 agregan los suyos
+# @24 CA2 eventos de auditoría; @26, @28 y @30 agregan los suyos
 AUDIT_EVENTS: tuple[str, ...] = (
     "login_ok",
     "login_failed",
@@ -73,6 +73,8 @@ AUDIT_EVENTS: tuple[str, ...] = (
     "session_evicted",
     "user_created",  # @26 CA4
     "login_throttled",  # @28 CA8
+    "access_denied",  # @30 CA4 CA12
+    "admin_view",  # @30 CA4 CA12
 )
 
 

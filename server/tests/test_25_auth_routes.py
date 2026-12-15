@@ -20,7 +20,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from conftest import require_local_doc
-from test_15_bootstrap import ScriptedProvider, _service
+from test_15_bootstrap import ScriptedProvider, _service, assert_app_wiring
 from test_21_secrets_stage1 import section
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -661,15 +661,11 @@ def test_25_ca7_auth_unavailable_503_without_details():
 
 
 def test_25_ca8_main_wiring_state_deps_and_threadpool():
-    """@25 CA8 línea de app, application.state, deps (request), sin query, def y fuera del bucle."""
+    """@25 CA8 @30 CA13 creación de app (ast), application.state, deps (request), sin query, def y fuera del bucle."""
     from fastapi import Request
     from fastapi.routing import APIRoute
 
-    src = MAIN_PY.read_text(encoding="utf-8")
-    assert (
-        "app = create_app(build_service(), build_auth(), "
-        "allowed_origins=build_allowed_origins())"
-    ) in src.splitlines()
+    assert_app_wiring(MAIN_PY.read_text(encoding="utf-8"))
 
     main = importlib.import_module("main")
     deps = importlib.import_module("deps")

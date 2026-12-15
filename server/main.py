@@ -5,6 +5,7 @@ body by hand and streams `ChatService.events` with `format_sse`. Without a
 service (see @15 bootstrap: missing key or invalid config) it answers 503.
 @25 CA1-CA8: `POST /v1/auth/login`, `POST /v1/auth/logout`, `GET /v1/me`;
 the POST routes check `Origin` first and /chat/stream requires a session.
+@30 CA13: the read-only /v1/admin/* routes live in `admin.py`.
 """
 
 # @12 CA11
@@ -15,6 +16,7 @@ from typing import Annotated, Any
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
+from admin import AdminData, register_admin_routes
 from auth import (
     SESSION_ABSOLUTE_TTL,
     SESSION_COOKIE,
@@ -24,7 +26,12 @@ from auth import (
     InvalidLogin,
     LoginThrottled,
 )
-from bootstrap import build_allowed_origins, build_auth, build_service
+from bootstrap import (
+    build_admin,
+    build_allowed_origins,
+    build_auth,
+    build_service,
+)
 from chat import ChatService, InvalidQuestion, format_sse, validate_question
 from deps import (
     INVALID_BODY,
@@ -67,12 +74,14 @@ def _me_body(user: CurrentUser) -> dict[str, Any]:
 def create_app(
     service: ChatService | None = None,
     auth: Auth | None = None,
+    admin: AdminData | None = None,
     *,
     allowed_origins: frozenset[str] = DEFAULT_ALLOWED_ORIGINS,
 ) -> FastAPI:
-    """@12 CA9 @25 CA7 CA8 app factory; `auth` and origins live in app.state."""
+    """@12 CA9 @25 CA7 CA8 @30 CA13 factory; auth, admin and origins in app.state."""
     application = FastAPI()
     application.state.auth = auth
+    application.state.admin = admin
     application.state.allowed_origins = allowed_origins
 
     @application.exception_handler(ApiError)
@@ -182,8 +191,14 @@ def create_app(
             headers={"Cache-Control": "no-cache"},
         )
 
+    register_admin_routes(application)  # @30 CA2
     return application
 
 
-# @01 CA2 @15 CA8 @25 CA8 real service and auth from os.environ (never .env); None -> 503
-app = create_app(build_service(), build_auth(), allowed_origins=build_allowed_origins())
+# @01 CA2 @15 CA8 @25 CA8 @30 CA13 real parts from os.environ (never .env); None -> 503
+app = create_app(
+    build_service(),
+    build_auth(),
+    build_admin(),
+    allowed_origins=build_allowed_origins(),
+)
