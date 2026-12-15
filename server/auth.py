@@ -23,7 +23,14 @@ from typing import cast
 from argon2 import PasswordHasher
 
 from ratelimit import IPNetwork, LoginLimiter, parse_trusted_proxies
-from repos import AuditRepo, Session, SessionRepo, UserRepo, normalize_email
+from repos import (
+    AuditRepo,
+    Session,
+    SessionRepo,
+    UserRepo,
+    normalize_email,
+    validate_audit_event,
+)
 
 LOGGER = logging.getLogger("auth")
 
@@ -167,7 +174,7 @@ class Auth:
 
     @property
     def audit(self) -> AuditRepo:
-        """@24 CA7 D9 solo lectura; quien lo use debe tomar el lock y mapear errores (@30)."""
+        """@24 CA7 D9 solo lectura; para registrar desde una ruta, usar `record_event` (@30 CA15)."""
         return self._audit
 
     @contextmanager
@@ -186,6 +193,20 @@ class Auth:
 
     def _ip_hash(self, ip: str | None) -> str | None:
         return hash_ip(self._secret, ip)
+
+    def record_event(
+        self,
+        event: str,
+        *,
+        actor_id: uuid.UUID | None,
+        target: str | None,
+        ip: str | None,
+    ) -> None:
+        """@30 CA15 una fila de auditoría, con lock e IP en HMAC; falla → AuthUnavailable."""
+        validate_audit_event(event)  # fuera de _repo: conserva el ValueError
+        ip_hash = self._ip_hash(ip)
+        with self._repo("record_event"):
+            self._audit.record(event, actor_id=actor_id, target=target, ip_hash=ip_hash)
 
     # ------------------------------------------------------------------ login
 

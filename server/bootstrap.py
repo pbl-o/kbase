@@ -5,6 +5,7 @@ Failures become a fixed code logged on `kb.bootstrap`; the app then answers
 503 `chat_unavailable`. Logs never carry keys, paths or exception text.
 @24 CA14 `build_auth` assembles the Postgres-backed `Auth` the same way.
 @25 CA5 `build_allowed_origins` parses KB_ALLOWED_ORIGINS (fails closed).
+@30 CA13 `build_admin` assembles the read-only data of the Admin routes.
 """
 
 # @15 CA1
@@ -19,6 +20,7 @@ from dataclasses import dataclass
 
 import psycopg
 
+from admin import AdminData
 from answer import Answerer, AnswerError
 from auth import MIN_SESSION_SECRET_CHARS, Auth
 from chat import ChatService
@@ -270,6 +272,28 @@ def build_auth(
         return None
     except Exception:  # noqa: BLE001 - never crash the app at import (CA14)
         LOGGER.warning("bootstrap_failed code=%s", "messages_invalid")
+        return None
+
+
+def build_admin(env: Mapping[str, str] | None = None) -> AdminData | None:
+    """@30 CA13 wiki and logs folder for the Admin routes, or None plus a coded WARNING.
+
+    Only needs to read the logs. Any unexpected error also ends in None, so it
+    can never break the import of `main`.
+    """
+    if env is None:
+        env = os.environ
+    code = "wiki_unavailable"
+    try:
+        settings = load_settings(env)
+        wiki = WikiReader(settings.wiki_dir)
+        code = "logs_unavailable"
+        logs_dir = settings.logs_dir
+        if not logs_dir.is_dir() or not os.access(logs_dir, os.R_OK | os.X_OK):
+            raise BootstrapError(code)
+        return AdminData(logs_dir=logs_dir, wiki=wiki)
+    except Exception:  # noqa: BLE001 - the exception text may carry a path
+        LOGGER.warning("bootstrap_failed code=%s", code)
         return None
 
 

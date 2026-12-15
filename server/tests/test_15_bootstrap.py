@@ -8,6 +8,7 @@ Modules under test are imported inside each test.
 
 from __future__ import annotations
 
+import ast
 import importlib
 import json
 import logging
@@ -411,15 +412,26 @@ def test_15_ca7_log_has_only_code_no_key_or_paths(tmp_path, caplog, monkeypatch)
 # --- CA8 ---------------------------------------------------------------------
 
 
+def assert_app_wiring(src: str) -> None:
+    """@30 CA13 main.py creates `app` exactly once, with this call (formatting-proof)."""
+    expected = ast.parse(
+        "app = create_app(build_service(), build_auth(), build_admin(), "
+        "allowed_origins=build_allowed_origins())"
+    ).body[0]
+    found = [
+        ast.dump(node)
+        for node in ast.parse(src).body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(t, ast.Name) and t.id == "app" for t in node.targets)
+    ]
+    assert found == [ast.dump(expected)]
+
+
 def test_15_ca8_main_app_503_without_key(monkeypatch):
-    """@15 CA8 @25 CA8 main.app from os.environ; no key/DB/secret -> 503 chat and auth."""
+    """@15 CA8 @25 CA8 @30 CA13 main.app from os.environ; no key/DB/secret -> 503 chat and auth."""
     from fastapi.testclient import TestClient
 
-    src = (REPO / "server" / "main.py").read_text(encoding="utf-8")
-    assert (
-        "app = create_app(build_service(), build_auth(), "
-        "allowed_origins=build_allowed_origins())"
-    ) in src.splitlines()
+    assert_app_wiring((REPO / "server" / "main.py").read_text(encoding="utf-8"))
     for name in ("main.py", "bootstrap.py"):
         code = (REPO / "server" / name).read_text(encoding="utf-8")
         assert "dotenv" not in code and "'.env'" not in code and '".env"' not in code
