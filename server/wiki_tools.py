@@ -87,7 +87,7 @@ def _parse_page(raw: bytes, rel: str) -> Page:
         raise _Skip("no_frontmatter")
     try:
         meta = yaml.safe_load("".join(lines[1:close]))
-    except yaml.YAMLError:
+    except Exception:  # noqa: BLE001 - @29 CA13 PyYAML raises more than YAMLError
         raise _Skip("invalid_frontmatter") from None
     if not isinstance(meta, dict):
         raise _Skip("invalid_frontmatter")
