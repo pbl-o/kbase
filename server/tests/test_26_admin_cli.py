@@ -22,6 +22,7 @@ from pathlib import Path
 
 import psycopg
 import pytest
+from conftest import require_local_doc
 from fake_repos import InMemoryAuditRepo, InMemoryUserRepo
 from test_17_chat_screen import _YAML_SUBSET_LINE
 from test_21_secrets_stage1 import API_DEV_RECIPE, ENV_TARGETS, make_lines, make_targets
@@ -921,6 +922,7 @@ def manual_section(number: int) -> str:
 
 def test_26_ca10_manual_documents_cli():
     """@26 CA10 el manual de la API documenta make create-user (§3, §4) y marca la fila de §9 como hecha."""
+    require_local_doc(API_MANUAL)  # manuales locales desde 2026-12-15
     mod = cli()
     s3 = manual_section(3)
     for needle in (
