@@ -355,7 +355,7 @@ def test_24_ca2_repos_session_audit_types():
 
     for proto, expected in (
         (repos.SessionRepo, {"create", "get", "touch", "revoke", "list_active"}),
-        (repos.AuditRepo, {"record"}),
+        (repos.AuditRepo, {"record", "list_recent"}),  # @34 CA9
         (
             repos.UserRepo,
             {"create", "get_by_email", "get_by_id", "update_password_hash"},

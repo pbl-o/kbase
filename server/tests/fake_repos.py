@@ -2,7 +2,8 @@
 
 Archivo aparte de `fakes.py` (D5): `test_04_ca12` limita solo los imports de
 `fakes.py`. @24 CA3 CA8 CA11 agrega los dobles de sesiones y auditoría, y
-los helpers `disable`/`delete` (solo tests, fuera de `UserRepo`, D9).
+los helpers `disable`/`delete` (solo tests, fuera de `UserRepo`, D9). @34 CA9
+agrega la hora y `list_recent` al doble de auditoría.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 
 from repos import (
+    AuditEvent,
     DuplicateEmail,
     Session,
     User,
@@ -107,10 +109,15 @@ class InMemorySessionRepo:
 
 
 class InMemoryAuditRepo:
-    """@24 CA3 implementa AuditRepo; read_events() devuelve (event, actor_id, target, ip_hash)."""
+    """@24 CA3 implementa AuditRepo; read_events() devuelve (event, actor_id, target, ip_hash).
 
-    def __init__(self) -> None:
+    @34 CA9 guarda también la hora de cada evento (reloj inyectable) para `list_recent`.
+    """
+
+    def __init__(self, *, now: Callable[[], datetime] | None = None) -> None:
+        self._now = now or (lambda: datetime.now(UTC))
         self._events: list[tuple[str, uuid.UUID | None, str | None, str | None]] = []
+        self._times: list[datetime] = []  # una hora por evento, en el mismo orden
 
     def record(
         self,
@@ -122,6 +129,15 @@ class InMemoryAuditRepo:
     ) -> None:
         validate_audit_event(event)
         self._events.append((event, actor_id, target, ip_hash))
+        self._times.append(self._now())
+
+    def list_recent(self, limit: int) -> list[AuditEvent]:
+        """@34 CA9 del último insertado al primero (no por hora), sin ip_hash."""
+        rows = list(zip(self._times, self._events, strict=True))[::-1][:limit]
+        return [
+            AuditEvent(at=at, event=event, actor_id=actor_id, target=target)
+            for at, (event, actor_id, target, _ip_hash) in rows
+        ]
 
     def read_events(self) -> list[tuple[str, uuid.UUID | None, str | None, str | None]]:
         return list(self._events)

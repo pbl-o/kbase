@@ -109,6 +109,16 @@ class SessionRepo(Protocol):
         """No revocadas ni vencidas, por last_seen_at y luego id_hash ascendente."""
 
 
+@dataclass(frozen=True)
+class AuditEvent:
+    """@34 CA9 evento leído; sin `ip_hash`, que no se lee de la base."""
+
+    at: datetime
+    event: str
+    actor_id: uuid.UUID | None
+    target: str | None
+
+
 class AuditRepo(Protocol):
     """@24 CA2 CA3 registro de eventos; `event` debe estar en AUDIT_EVENTS."""
 
@@ -120,6 +130,9 @@ class AuditRepo(Protocol):
         target: str | None,
         ip_hash: str | None,
     ) -> None: ...
+
+    def list_recent(self, limit: int) -> list[AuditEvent]:
+        """@34 CA9 a lo más `limit` eventos, del último insertado al primero."""
 
 
 def validate_audit_event(event: str) -> str:

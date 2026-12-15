@@ -56,6 +56,16 @@ class CurrentUser:
     roles: frozenset[str]
 
 
+@dataclass(frozen=True)
+class AuditEntry:
+    """@34 CA4 CA10 evento de auditoría fuera de Auth: con access_id, nunca el UUID."""
+
+    at: datetime
+    event: str
+    access_id: str | None
+    target: str | None
+
+
 class InvalidLogin(Exception):
     """@24 CA8 email o contraseña con tipo, vacío o largo inválido (422 en @25)."""
 
@@ -207,6 +217,24 @@ class Auth:
         ip_hash = self._ip_hash(ip)
         with self._repo("record_event"):
             self._audit.record(event, actor_id=actor_id, target=target, ip_hash=ip_hash)
+
+    def recent_events(self, limit: int) -> list[AuditEntry]:
+        """@34 CA4 CA10 últimos eventos, con lock; falla → AuthUnavailable."""
+        with self._repo("recent_events"):
+            rows = self._audit.list_recent(limit)
+        return [
+            AuditEntry(
+                at=row.at,
+                event=row.event,
+                access_id=(
+                    None
+                    if row.actor_id is None
+                    else derive_access_id(self._secret, row.actor_id)
+                ),
+                target=row.target,
+            )
+            for row in rows
+        ]
 
     # ------------------------------------------------------------------ login
 

@@ -17,7 +17,14 @@ from deps import ApiError, client_ip, current_user
 ROLE_CAPABILITIES: Mapping[str, frozenset[str]] = MappingProxyType(
     {
         "admin": frozenset(
-            {"chat", "me", "admin.traces", "admin.coverage", "admin.wiki"}
+            {
+                "chat",
+                "me",
+                "admin.traces",
+                "admin.coverage",
+                "admin.wiki",
+                "admin.audit",  # @34 CA1 CA6
+            }
         ),
         "user": frozenset({"chat", "me"}),
     }
