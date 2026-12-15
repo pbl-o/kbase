@@ -34,6 +34,7 @@ from messages import (
 from navigator import Navigator, NavigatorError
 from providers.base import Provider
 from providers.gemini import GeminiProvider
+from ratelimit import LoginLimiter, parse_trusted_proxies
 from repos_pg import (
     PostgresAuditRepo,
     PostgresSessionRepo,
@@ -69,6 +70,8 @@ BOOTSTRAP_CODES: tuple[str, ...] = (
     "session_secret_invalid",
     # @25 CA5
     "allowed_origins_invalid",
+    # @28 CA10
+    "trusted_proxies_invalid",
 )
 
 # @25 CA5 D1 default and accepted shape of KB_ALLOWED_ORIGINS entries
@@ -224,11 +227,18 @@ def _build_auth(
 
     settings = load_settings(env)
     try:
-        message = load_messages(settings.messages_path).get("auth_invalid_credentials")
+        catalog = load_messages(settings.messages_path)
+        message = catalog.get("auth_invalid_credentials")
+        too_many = catalog.get("auth_too_many_attempts")  # @28 CA10
     except (MessageCatalogError, MissingMessageError):
         raise BootstrapError("messages_invalid") from None
-    if not isinstance(message, str) or not message.strip():
-        raise BootstrapError("messages_invalid")
+    for text in (message, too_many):
+        if not isinstance(text, str) or not text.strip():
+            raise BootstrapError("messages_invalid")
+    try:  # @28 CA10 D2 after the messages; the value never reaches the log
+        trusted = parse_trusted_proxies(env.get("KB_TRUSTED_PROXIES"))
+    except ValueError:
+        raise BootstrapError("trusted_proxies_invalid") from None
 
     # sin abrir la conexión: SharedConnection es perezosa
     shared = SharedConnection(url, connect=connect or psycopg.connect)
@@ -239,6 +249,9 @@ def _build_auth(
         secret=secret,
         invalid_credentials_message=message,
         lock=threading.Lock(),
+        limiter=LoginLimiter(),  # @28 CA10 D1
+        trusted_proxies=trusted,
+        too_many_attempts_message=too_many,
     )
 
 

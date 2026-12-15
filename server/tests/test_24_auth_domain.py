@@ -1234,7 +1234,10 @@ def test_24_ca14_build_auth_messages_invalid(tmp_path, caplog, variant):
 
 
 def test_24_ca14_build_auth_ok_without_connecting(tmp_path, caplog):
-    """@24 CA14 con todo presente devuelve Auth con el texto del catálogo, sin abrir conexiones; códigos nuevos en BOOTSTRAP_CODES."""
+    """@24 CA14 con todo presente devuelve Auth con el texto del catálogo, sin abrir conexiones; códigos nuevos en BOOTSTRAP_CODES.
+
+    @28 CA10 el catálogo sintético trae también `auth_too_many_attempts` (obligatoria desde @28).
+    """
     import auth as auth_mod
     import bootstrap
 
@@ -1248,7 +1251,15 @@ def test_24_ca14_build_auth_ok_without_connecting(tmp_path, caplog):
     env = {
         "DATABASE_URL": DB_URL_VALUE,
         "SESSION_SECRET": GOOD_SECRET,
-        "KB_MESSAGES_PATH": str(_catalog(tmp_path, {"auth_invalid_credentials": text})),
+        "KB_MESSAGES_PATH": str(
+            _catalog(
+                tmp_path,
+                {
+                    "auth_invalid_credentials": text,
+                    "auth_too_many_attempts": "texto sintetico 429",  # @28 CA10
+                },
+            )
+        ),
     }
     connect, calls = _spy_connect()
     caplog.set_level(logging.DEBUG)
@@ -1394,7 +1405,11 @@ def _risk_row(text: str, risk_id: str) -> list[str]:
 
 
 def test_24_ca15_manual_rotation_notice_and_risks():
-    """@24 CA15 manual §1 auth.py, §2 SESSION_SECRET sin valor y aviso de rotar, §9 fila @24; RISKS con R-login-ratelimit abierto."""
+    """@24 CA15 manual §1 auth.py, §2 SESSION_SECRET sin valor y aviso de rotar, §9 fila @24; RISKS con R-login-ratelimit.
+
+    @28 CA11 R-login-ratelimit puede estar `abierto` o `cerrado (@28, AAAA-MM-DD)`;
+    el estado cerrado lo verifica test_28_ca11_message_key_docs_and_risks.
+    """
     manual = API_MANUAL.read_text(encoding="utf-8")
 
     s1 = section(manual, "1. Componentes (`server/`)")
@@ -1424,6 +1439,8 @@ def test_24_ca15_manual_rotation_notice_and_risks():
     require_local_doc(RISKS)  # @21 CA10
     cells = _risk_row(RISKS.read_text(encoding="utf-8"), "R-login-ratelimit")
     row = " | ".join(cells)
-    assert cells[-1] == "abierto", cells
+    assert cells[-1] == "abierto" or re.fullmatch(  # @28 CA11
+        r"cerrado \(@28, \d{4}-\d{2}-\d{2}\)", cells[-1]
+    ), cells
     assert "se cierra con @28" in row, row
     assert "no se despliega fuera de local sin @28" in row, row

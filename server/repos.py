@@ -72,6 +72,7 @@ AUDIT_EVENTS: tuple[str, ...] = (
     "logout",
     "session_evicted",
     "user_created",  # @26 CA4
+    "login_throttled",  # @28 CA8
 )
 
 
