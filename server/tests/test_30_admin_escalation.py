@@ -1,7 +1,7 @@
 """Tests de @30: `require_role("admin")`, rutas `/v1/admin/*` y pruebas de escalada.
 
-Plan: docs/plans/specs/beta-2-0/30-roles-admin-escalada.md (primer commit: CA1-CA6,
-CA10-CA13, CA15-CA17). Sin red ni base de datos: `Auth` (@24) usa los dobles de
+Plan: docs/plans/specs/beta-2-0/30-roles-admin-escalada.md (CA1-CA18).
+Sin red ni base de datos: `Auth` (@24) usa los dobles de
 `fake_repos.py`; la wiki y los logs son sintéticos y viven en `tmp_path`. Los tests
 recorren las rutas de la app, no una lista fija: una ruta de Admin nueva queda
 cubierta sin reescribirlos. Los módulos de la app se importan dentro de cada test
@@ -10,25 +10,35 @@ para que la colección no falle antes de que existan.
 
 from __future__ import annotations
 
+import builtins
+import contextlib
+import errno
 import importlib
 import inspect
+import io
 import json
 import logging
 import os
 import re
+import threading
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from conftest import require_local_doc
+from test_21_secrets_stage1 import section
 from test_25_auth_routes import (
     ALLOWED,
+    API_MANUAL,
     ORIGIN,
     PW,
     SECRET,
     SENTINEL,
     TC_IP,
+    _cells,
     _invalid_credentials_message,
     _req,
     _set_cookies,
@@ -40,9 +50,19 @@ ADMIN_EMAIL = "root@example.test"
 INVENTED = "Z" * 43  # formato válido, sin sesión
 WIKI_BODY_MARKER = "MARCA-UNICA-WIKI-7f3a"
 ADMIN_PREFIX = "/v1/admin/"
-# Rutas mínimas que el recorrido debe encontrar (ruta -> name). El segundo commit
-# agrega aquí /v1/admin/traces y /v1/admin/retrieval/coverage.
-EXPECTED_ADMIN = {"/v1/admin/wiki": "admin.wiki"}
+TRACES = "/v1/admin/traces"
+COVERAGE = "/v1/admin/retrieval/coverage"
+# Rutas mínimas que el recorrido debe encontrar (ruta -> name).
+EXPECTED_ADMIN = {
+    TRACES: "admin.traces",
+    COVERAGE: "admin.coverage",
+    "/v1/admin/wiki": "admin.wiki",
+}
+# Rutas que leen `limit` y los logs que abre cada una.
+LOG_ROUTES = {
+    TRACES: ("traces.jsonl",),
+    COVERAGE: ("traces.jsonl", "gaps.jsonl"),
+}
 DOC_PATHS = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
 BOOT_LOGGER = "kb.bootstrap"
 
@@ -50,6 +70,7 @@ FORBIDDEN = {"error": "forbidden"}
 SESSION_REQUIRED = {"error": "session_required"}
 AUTH_UNAVAILABLE = {"error": "auth_unavailable"}
 ADMIN_UNAVAILABLE = {"error": "admin_unavailable"}
+INVALID_LIMIT = {"error": "invalid_limit"}
 
 
 # --------------------------------------------------------------------------- dobles
@@ -150,6 +171,50 @@ def _make_logs(tmp_path: Path) -> Path:
     return logs
 
 
+def _trace(question: str, **over) -> dict:
+    """Traza válida con exactamente las claves que entrega la API."""
+    return {
+        "ts": "2026-01-05T12:00:00.000+00:00",
+        "access_id": "acceso-sintetico",
+        "question": question,
+        "coverage": "none",
+        "pages": ["horarios.md", "tramites/alta.md"],
+        "missing": ["dato sintetico"],
+        "missing_count": 1,
+        "provider": "proveedor-sintetico",
+        "latency_ms": 12,
+        "error": None,
+        "gap_id": "g1",
+        **over,
+    }
+
+
+def _gap(question: str, **over) -> dict:
+    """Vacío válido con exactamente las claves que entrega la API."""
+    return {
+        "id": "g1",
+        "ts": "2026-01-05T12:00:00.000+00:00",
+        "access_id": "acceso-sintetico",
+        "question": question,
+        "coverage": "none",
+        "pages": ["horarios.md"],
+        "missing": ["dato sintetico"],
+        "missing_count": 1,
+        **over,
+    }
+
+
+def _write_log(w, name: str, lines: list) -> None:
+    """Escribe el log sintético: dict → línea JSON como la de gaplog; bytes → tal cual."""
+    data = [
+        line
+        if isinstance(line, bytes)
+        else json.dumps(line, ensure_ascii=False).encode("utf-8")
+        for line in lines
+    ]
+    (w.data.logs_dir / name).write_bytes(b"".join(d + b"\n" for d in data))
+
+
 # --------------------------------------------------------------------------- app
 
 
@@ -240,6 +305,11 @@ def _admin_routes(app) -> list:
 
 def _admin_paths(app) -> list[str]:
     return [r.path for r in _admin_routes(app)]
+
+
+def _with_bad_limit(path: str) -> tuple[str, str]:
+    """La ruta sola y con un `limit` inválido (un error anterior debe ganarle)."""
+    return path, f"{path}?limit=0"
 
 
 def _dependency_calls(dependant) -> list:
@@ -375,11 +445,27 @@ def test_30_ca4_user_gets_403_and_access_denied(tmp_path):
     w = _world(tmp_path)
     token = _token(w, USER_EMAIL)
     for path in _admin_paths(w.app):
-        for url in (path, f"{path}?x=dato-en-query"):
+        # el rol se revisa antes que los parámetros: un `limit` inválido sigue en 403
+        for url in (path, f"{path}?x=dato-en-query", f"{path}?limit=500"):
             before = len(_events(w))
             _assert_error(_get(w, url, token), 403, FORBIDDEN, url)
             new = _events(w)[before:]
             assert new == [("access_denied", w.user.id, path, w.ip_hash)], url
+
+
+def test_30_ca4_audit_target_is_the_declared_path(tmp_path):
+    """@30 CA4 CA12 un salto de línea codificado en la URL no llega a `target`."""
+    w = _world(tmp_path)
+    user_token, admin_token = _token(w, USER_EMAIL), _token(w, ADMIN_EMAIL)
+    for path in _admin_paths(w.app):
+        before = len(_events(w))
+        _get(w, f"{path}%0A", user_token)
+        _get(w, f"{path}%0A", admin_token)
+        new = _events(w)[before:]
+        assert [(e[0], e[2]) for e in new] in (
+            [("access_denied", path), ("admin_view", path)],
+            [],  # si el enrutador deja de aceptar esa URL (404), no hay registro
+        ), path
 
 
 # --------------------------------------------------------------------------- CA5
@@ -436,6 +522,268 @@ def test_30_ca6_bad_cookies_401_and_fixation(tmp_path):
     for path in paths:
         assert _get(w, path, fresh).status_code == 200, path
         _assert_error(_get(w, path, INVENTED), 401, SESSION_REQUIRED, path)
+
+
+# --------------------------------------------------------------------------- CA7
+
+
+def test_30_ca7_idor_other_user_ids(tmp_path):
+    """@30 CA7 ids de otro usuario en la URL: 403, datos propios y 404; nunca sus identificadores."""
+    from auth import derive_access_id
+
+    w = _world(tmp_path)
+    other_access = derive_access_id(SECRET, w.admin.id)
+    other_uuid = str(w.admin.id)
+    _write_log(w, "traces.jsonl", [_trace("q1", access_id=other_access)])
+    token = _token(w, USER_EMAIL)
+
+    responses = {
+        "traces": _get(w, f"{TRACES}?access_id={other_access}", token),
+        "me": _get(w, f"/v1/me?user_id={other_uuid}", token),
+        "users": _get(w, f"/v1/users/{other_uuid}", token),
+    }
+    _assert_error(responses["traces"], 403, FORBIDDEN)
+    assert responses["me"].status_code == 200
+    assert responses["me"].json() == {
+        "access_id": derive_access_id(SECRET, w.user.id),
+        "roles": ["user"],
+    }
+    assert responses["users"].status_code == 404
+    for name, resp in responses.items():
+        assert other_access not in resp.text, name
+        assert other_uuid not in resp.text, name
+
+
+# --------------------------------------------------------------------------- CA8
+
+
+def _traces(w, token, query: str = "") -> dict:
+    resp = _get(w, TRACES + query, token)
+    assert resp.status_code == 200, (query, resp.text)
+    return resp.json()
+
+
+def test_30_ca8_traces_fields_order_limit(tmp_path):
+    """@30 CA8 trazas de la última línea hacia atrás, claves exactas, `limit` 50 por defecto y tope 200."""
+    logreader = importlib.import_module("logreader")
+    assert (logreader.DEFAULT_LIMIT, logreader.MAX_LIMIT) == (50, 200)
+    w = _world(tmp_path)
+    token = _token(w, ADMIN_EMAIL)
+
+    lines = [_trace(f"q{i}") for i in range(205)]
+    _write_log(w, "traces.jsonl", lines)
+    newest = lines[::-1]
+    for query, count in (
+        ("", 50),
+        ("?limit=1", 1),
+        ("?limit=2", 2),
+        ("?limit=200", 200),
+        ("?limit=2&access_id=otro&role=user", 2),  # otros parámetros se ignoran
+        ("?limite=0", 50),
+    ):
+        expected = {"traces": newest[:count], "invalid_lines": 0}
+        assert _traces(w, token, query) == expected, query
+
+    # clave ausente → null; cualquier otra se descarta; texto con separador Unicode
+    only_coverage = dict.fromkeys(_trace("x")) | {"coverage": "full"}
+    odd = _trace(f"ñandú{chr(0x2028)}{chr(0x85)}fin", coverage=None, error="timeout")
+    extra = odd | {"text": WIKI_BODY_MARKER, "id": "x", "otra": {"a": [1]}}
+    _write_log(w, "traces.jsonl", [{"coverage": "full"}, extra])
+    body = _traces(w, token)
+    assert body == {"traces": [odd, only_coverage], "invalid_lines": 0}
+    assert all(set(item) == set(_trace("x")) for item in body["traces"])
+
+    # archivo vacío o inexistente
+    log = w.data.logs_dir / "traces.jsonl"
+    log.write_bytes(b"")
+    assert _traces(w, token) == {"traces": [], "invalid_lines": 0}
+    log.unlink()
+    assert _traces(w, token) == {"traces": [], "invalid_lines": 0}
+    assert not log.exists()
+
+
+BAD_LIMITS = [
+    "limit=1&limit=2",
+    "limit=5&limit=5",
+    "limit=",
+    "limit=0",
+    "limit=201",
+    "limit=1000",
+    "limit=-1",
+    "limit=%2B5",
+    "limit=1_0",
+    "limit=05",
+    "limit=5.0",
+    "limit=abc",
+    "limit=%205",
+    "limit=5%20",
+    "limit=5%0A",
+    "limit=%D9%A5",  # 5 arábigo-índico
+    "limit=%EF%BC%95",  # 5 de ancho completo
+]
+
+
+def test_30_ca8_invalid_limit_422(tmp_path):
+    """@30 CA8 CA9 `limit` inválido → 422 invalid_limit (nunca `detail`); la ruta de la wiki no lo lee."""
+    w = _world(tmp_path)
+    token = _token(w, ADMIN_EMAIL)
+    for query in BAD_LIMITS:
+        for path in LOG_ROUTES:
+            url = f"{path}?{query}"
+            _assert_error(_get(w, url, token), 422, INVALID_LIMIT, url)
+        assert _get(w, f"/v1/admin/wiki?{query}", token).status_code == 200, query
+
+
+def _raw(value: bytes, key: bytes = b"missing_count") -> bytes:
+    """Línea mínima con `value` tal cual; con un valor normal es válida."""
+    return b'{"coverage":"none","' + key + b'":' + value + b"}"
+
+
+def _dumps(**fields) -> bytes:
+    return json.dumps({"coverage": "none", **fields}).encode("utf-8")
+
+
+# Inválidas en los dos archivos (§2 "Línea válida").
+INVALID_LINES = {
+    "texto": b"no-json",
+    "truncada": b'{"coverage":"none"',
+    "lista": b"[]",
+    "pages null": b'{"coverage":"none","pages":null}',
+    "cadena": b'"none"',
+    "numero": b"1",
+    "null": b"null",
+    "utf8": _raw(b'"\xff"'),
+    "nan": _raw(b"NaN"),
+    "infinity": _raw(b"Infinity"),
+    "-infinity": _raw(b"-Infinity"),
+    "1e999": _raw(b"1e999"),
+    "-1e999": _raw(b"-1e999"),
+    "nan en clave descartada": _raw(b'{"a":[NaN]}', b"extra"),
+    "1e999 en clave descartada": _raw(b"1e999", b"extra"),
+    "sustituto en valor": _raw(b'"\\ud800"', b"question"),
+    "sustituto anidado": _raw(b'["\\ud800"]', b"missing"),
+    "sustituto en clave": _raw(b"1", b"\\ud800"),
+    "anidamiento": _raw(b"[" * 100_000 + b"]" * 100_000),
+    "entero enorme": _raw(b"9" * 5000),
+    "sin coverage": b"{}",
+    "coverage vacio": b'{"coverage":""}',
+    "coverage otro": b'{"coverage":"otra"}',
+    "coverage numero": b'{"coverage":1}',
+    "coverage lista": b'{"coverage":["none"]}',
+    "coverage objeto": b'{"coverage":{"none":1}}',
+    "pages absoluta": _dumps(pages=["/srv/x.md"]),
+    "pages ..": _dumps(pages=["../x.md"]),
+    "pages .. interno": _dumps(pages=["a.md", "a/../x.md"]),
+    "pages .": _dumps(pages=["./x.md"]),
+    "pages salto final": _dumps(pages=["x.md\n"]),
+    "pages otra extension": _dumps(pages=["x.txt"]),
+    "pages cadena": _dumps(pages="x.md"),
+    "pages objeto": _dumps(pages={"x.md": 1}),
+    "pages numero": _dumps(pages=[1]),
+    "pages null dentro": _dumps(pages=[None]),
+    "pages lista dentro": _dumps(pages=[["x.md"]]),
+}
+BLANK_LINES = [b"", b"   ", b" \t "]
+
+
+def test_30_ca8_invalid_lines_counted_never_500(tmp_path):
+    """@30 CA8 CA9 una línea inválida se cuenta y se salta, nunca da 500; las líneas en blanco no cuentan."""
+    w = _world(tmp_path)
+    token = _token(w, ADMIN_EMAIL)
+    t1, t2, g1, g2 = _trace("q1"), _trace("q2"), _gap("q1"), _gap("q2")
+    zero = {"full": 0, "partial": 0, "none": 0, "error": 0}
+
+    def coverage(query=""):
+        resp = _get(w, COVERAGE + query, token)
+        assert resp.status_code == 200, resp.text
+        return resp.json()
+
+    def check(trace_lines, gap_lines, bad_traces, bad_gaps, ctx):
+        _write_log(w, "traces.jsonl", [*trace_lines, t1, *BLANK_LINES, t2])
+        _write_log(w, "gaps.jsonl", [*gap_lines, g1, *BLANK_LINES, g2])
+        # con limit=1 igual se cuentan las inválidas de todo el archivo
+        for query, count in (("", 2), ("?limit=1", 1)):
+            assert _traces(w, token, query) == {
+                "traces": [t2, t1][:count],
+                "invalid_lines": bad_traces,
+            }, ctx
+            assert coverage(query) == {
+                "totals": zero | {"none": 2},
+                "gaps": [g2, g1][:count],
+                "invalid_lines": bad_traces + bad_gaps,
+            }, ctx
+
+    check([], [], 0, 0, "control")
+    for name, line in INVALID_LINES.items():
+        check([line], [line], 1, 1, name)
+    every = list(INVALID_LINES.values())
+    check(every, [], len(every), 0, "todas en traces")
+    check([], every, 0, len(every), "todas en gaps")
+    # `full` y null solo valen en traces.jsonl
+    check([], [_gap("x", coverage="full")], 0, 1, "gap full")
+    check([], [_gap("x", coverage=None)], 0, 1, "gap null")
+
+    # última línea a medias (la API escribe mientras se lee)
+    _write_log(w, "traces.jsonl", [t1])
+    with (w.data.logs_dir / "traces.jsonl").open("ab") as handle:
+        handle.write(b'{"ts":"2026')
+    assert _traces(w, token) == {"traces": [t1], "invalid_lines": 1}
+
+    # anidamiento intermedio: válida o no, nunca un 500
+    deep = b"[" * 5000 + b"]" * 5000
+    for key in (b"missing_count", b"extra"):
+        for name in ("traces.jsonl", "gaps.jsonl"):
+            _write_log(w, name, [_raw(deep, key)])
+        for path in LOG_ROUTES:
+            assert _get(w, path, token).status_code == 200, (path, key)
+
+
+# --------------------------------------------------------------------------- CA9
+
+
+def test_30_ca9_coverage_totals_and_gaps(tmp_path):
+    """@30 CA9 totales de todas las trazas por coverage y vacíos con claves exactas, el más nuevo primero."""
+    w = _world(tmp_path)
+    token = _token(w, ADMIN_EMAIL)
+
+    def coverage(query=""):
+        resp = _get(w, COVERAGE + query, token)
+        assert resp.status_code == 200, (query, resp.text)
+        return resp.json()
+
+    counts = {"full": 60, "partial": 2, "none": 3, None: 1}
+    traces = [_trace("q", coverage=c) for c, n in counts.items() for _ in range(n)]
+    totals = {"full": 60, "partial": 2, "none": 3, "error": 1}
+    gaps = [
+        _gap(f"q{i}", id=f"g{i}", coverage=("none", "partial")[i % 2])
+        for i in range(205)
+    ]
+    _write_log(w, "traces.jsonl", traces)
+    _write_log(w, "gaps.jsonl", gaps)
+    for query, count in (("", 50), ("?limit=2", 2), ("?limit=200", 200)):
+        assert (
+            coverage(query)
+            == {
+                "totals": totals,  # `limit` no acota los totales
+                "gaps": gaps[::-1][:count],
+                "invalid_lines": 0,
+            }
+        ), query
+
+    # clave ausente → null; cualquier otra se descarta
+    only_coverage = dict.fromkeys(_gap("x")) | {"coverage": "partial"}
+    extra = _gap("q1") | {"text": WIKI_BODY_MARKER, "provider": "x"}
+    _write_log(w, "gaps.jsonl", [{"coverage": "partial"}, extra])
+    body = coverage()
+    assert body["gaps"] == [_gap("q1"), only_coverage]
+    assert all(set(item) == set(_gap("x")) for item in body["gaps"])
+
+    # un archivo que no existe cuenta como vacío
+    (w.data.logs_dir / "gaps.jsonl").unlink()
+    assert coverage() == {"totals": totals, "gaps": [], "invalid_lines": 0}
+    (w.data.logs_dir / "traces.jsonl").unlink()
+    zero = dict.fromkeys(totals, 0)
+    assert coverage() == {"totals": zero, "gaps": [], "invalid_lines": 0}
 
 
 # --------------------------------------------------------------------------- CA10
@@ -519,6 +867,13 @@ def test_30_ca12_admin_view_audited(tmp_path):
             new = _events(w)[before:]
             assert new == [("admin_view", w.admin.id, path, w.ip_hash)], url
 
+    before = len(_events(w))
+    for path in LOG_ROUTES:
+        for query in ("limit=0", "limit=abc", "limit=1&limit=2"):
+            url = f"{path}?{query}"
+            _assert_error(_get(w, url, token), 422, INVALID_LIMIT, url)
+    assert _events(w)[before:] == []
+
     w = _world(tmp_path, with_admin=False)
     token = _token(w, ADMIN_EMAIL)
     before = len(_events(w))
@@ -560,9 +915,10 @@ def test_30_ca13_admin_unavailable_and_wiring(tmp_path):
     assert w.app.state.admin is None
     admin_token, user_token = _token(w, ADMIN_EMAIL), _token(w, USER_EMAIL)
     for path in _admin_paths(w.app):
-        _assert_error(_get(w, path, admin_token), 503, ADMIN_UNAVAILABLE, path)
-        _assert_error(_get(w, path, user_token), 403, FORBIDDEN, path)
-        _assert_error(_get(w, path), 401, SESSION_REQUIRED, path)
+        for url in _with_bad_limit(path):
+            _assert_error(_get(w, url, admin_token), 503, ADMIN_UNAVAILABLE, url)
+            _assert_error(_get(w, url, user_token), 403, FORBIDDEN, url)
+            _assert_error(_get(w, url), 401, SESSION_REQUIRED, url)
 
 
 def _deny_access(monkeypatch, logs: Path, bits: int) -> None:
@@ -645,6 +1001,37 @@ def test_30_ca13_build_admin_codes_and_never_raises(tmp_path, monkeypatch, caplo
         with monkeypatch.context() as m:
             m.setattr(owner, name, _raiser(unexpected))
             check_fails(code, base)
+
+
+# --------------------------------------------------------------------------- CA14
+
+
+def test_30_ca14_manual_documents_admin_routes():
+    """@30 CA14 manual local: rutas de Admin, respuestas, errores, audit_events.target y fila @30 en §9."""
+    require_local_doc(API_MANUAL)
+    manual = API_MANUAL.read_text(encoding="utf-8")
+    for needle in (
+        *(f"GET {path}" for path in EXPECTED_ADMIN),
+        "invalid_lines",
+        "totals",
+        "index_present",
+        "page_count",
+        "skipped",
+        "forbidden",
+        "admin_unavailable",
+        "invalid_limit",
+        "audit_events.target",
+        "access_denied",
+        "admin_view",
+        "user_created",
+    ):
+        assert needle in manual, needle
+
+    s9 = section(manual, "9. Rutas y funcionalidades futuras")
+    rows = [ln.strip() for ln in s9.splitlines() if ln.lstrip().startswith("|")]
+    spec_col = _cells(rows[0]).index("Spec")
+    specs = [_cells(row)[spec_col] for row in rows if TRACES in row]
+    assert specs and all("@30" in spec for spec in specs), specs
 
 
 # --------------------------------------------------------------------------- CA15
@@ -739,7 +1126,8 @@ def test_30_ca16_audit_failure_never_returns_data(tmp_path):
 def test_30_ca17_auth_unavailable_by_failing_repo(tmp_path, with_admin):
     """@30 CA17 Auth ausente o repositorio caído: 503 auth_unavailable; sin cookie o sin sesión: 401."""
     w = _world(tmp_path, with_admin=with_admin)
-    paths = _admin_paths(w.app)
+    # con y sin `limit` inválido: los errores de sesión ganan siempre
+    paths = [url for path in _admin_paths(w.app) for url in _with_bad_limit(path)]
     token = _token(w, ADMIN_EMAIL)
 
     # (b) sesiones caídas: basta una cookie con formato válido
@@ -767,6 +1155,192 @@ def test_30_ca17_auth_unavailable_by_failing_repo(tmp_path, with_admin):
     sub = tmp_path / "sin-auth"
     sub.mkdir()
     w = _world(sub, with_admin=with_admin, with_auth=False)
-    for path in _admin_paths(w.app):
+    for path in paths:
         for cookie in (None, INVENTED):
             _assert_error(_get(w, path, cookie), 503, AUTH_UNAVAILABLE, path)
+
+
+# --------------------------------------------------------------------------- CA18
+
+
+def _empty_body(path: str, name: str) -> dict:
+    """Respuesta esperada cuando `name` cuenta como vacío y el otro log tiene una línea."""
+    if path == TRACES:
+        return {"traces": [], "invalid_lines": 0}
+    no_traces = name == "traces.jsonl"
+    return {
+        "totals": {
+            "full": 0,
+            "partial": 0,
+            "none": 0 if no_traces else 1,
+            "error": 0,
+        },
+        "gaps": [_gap("q-otro")] if no_traces else [],
+        "invalid_lines": 0,
+    }
+
+
+def _release_fifo(path: Path) -> None:
+    """Abre y cierra el FIFO para escribir: libera a un lector bloqueado."""
+    with contextlib.suppress(OSError):
+        os.close(os.open(path, os.O_WRONLY | os.O_NONBLOCK))
+
+
+def _get_bounded(w, path: str, token: str, fifo: Path):
+    """GET en un hilo con tope: si la API se bloquea en el FIFO, falla en vez de colgar."""
+    result: list = []
+
+    def call() -> None:
+        try:
+            result.append(_get(w, path, token))
+        except Exception as exc:  # noqa: BLE001 - se informa en el hilo del test
+            result.append(exc)
+
+    thread = threading.Thread(target=call, daemon=True)
+    thread.start()
+    thread.join(timeout=5)
+    blocked = thread.is_alive()
+    deadline = time.monotonic() + 5
+    while thread.is_alive() and time.monotonic() < deadline:
+        _release_fifo(fifo)
+        thread.join(timeout=0.1)
+    assert not blocked, f"{path} quedó bloqueada leyendo un FIFO"
+    assert result and not isinstance(result[0], Exception), result
+    return result[0]
+
+
+@pytest.mark.parametrize("kind", ["symlink", "broken_symlink", "directory", "fifo"])
+def test_30_ca18_symlink_or_non_regular_is_missing(tmp_path, kind):
+    """@30 CA18 symlink, carpeta o FIFO en el lugar de un log: 200 como archivo vacío, sin bloquearse."""
+    w = _world(tmp_path)
+    token = _token(w, ADMIN_EMAIL)
+    valid = {"traces.jsonl": _trace("q-otro"), "gaps.jsonl": _gap("q-otro")}
+    for path, names in LOG_ROUTES.items():
+        for name in names:
+            for other, line in valid.items():
+                _write_log(w, other, [line])
+            target = w.data.logs_dir / name
+            moved = tmp_path / "destino.jsonl"
+            target.rename(moved)  # un destino válido, para el symlink
+            if kind == "symlink":
+                target.symlink_to(moved)
+            elif kind == "broken_symlink":
+                target.symlink_to(tmp_path / "no-existe")
+            elif kind == "directory":
+                target.mkdir()
+            else:
+                os.mkfifo(target)
+
+            resp = _get_bounded(w, path, token, target)
+            assert resp.status_code == 200, (path, name, resp.text)
+            assert resp.json() == _empty_body(path, name), (path, name)
+
+            if kind == "directory":
+                target.rmdir()
+            else:
+                target.unlink()
+
+
+@pytest.mark.parametrize("kind", ["directory", "fifo"])
+def test_30_ca18_non_regular_descriptor_is_closed(tmp_path, kind):
+    """@30 CA18 descartar una carpeta o un FIFO no deja el descriptor abierto."""
+    from logreader import open_log
+
+    target = tmp_path / "traces.jsonl"
+    target.mkdir() if kind == "directory" else os.mkfifo(target)
+    probe = os.open(tmp_path, os.O_RDONLY)  # el próximo descriptor libre
+    os.close(probe)
+    assert open_log(target) is None
+    with pytest.raises(OSError):
+        os.fstat(probe)
+
+
+def _open_raises(monkeypatch, name: str, exc: OSError) -> None:
+    """os.open falla solo para el log `name`."""
+    original = os.open
+
+    def fake(path, flags, *args, **kwargs):
+        if Path(os.fsdecode(path)).name == name:
+            raise exc
+        return original(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", fake)
+
+
+def _read_raises(monkeypatch, name: str) -> None:
+    """os.open entrega un descriptor de solo escritura: abrir funciona, leer da EBADF."""
+    original = os.open
+
+    def fake(path, flags, *args, **kwargs):
+        if Path(os.fsdecode(path)).name == name:
+            flags = (flags & ~os.O_ACCMODE) | os.O_WRONLY
+        return original(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", fake)
+
+
+def _spy_opens(monkeypatch) -> list[str]:
+    """Nombres de los logs abiertos, por os.open, open() o Path.open()."""
+    opened: list[str] = []
+
+    def spy(original):
+        def wrapped(path, *args, **kwargs):
+            if not isinstance(path, int):
+                name = Path(os.fsdecode(path)).name
+                if name in LOG_ROUTES[COVERAGE]:
+                    opened.append(name)
+            return original(path, *args, **kwargs)
+
+        return wrapped
+
+    for owner in (os, builtins, io):
+        monkeypatch.setattr(owner, "open", spy(owner.open))
+    return opened
+
+
+def test_30_ca18_unreadable_log_503_after_limit(tmp_path, monkeypatch, caplog):
+    """@30 CA18 log ilegible: 503 admin_unavailable sin datos ni admin_view; con `limit` inválido, 422 sin abrir."""
+    w = _world(tmp_path)
+    token = _token(w, ADMIN_EMAIL)
+    logreader = importlib.import_module("logreader")
+    caplog.set_level(logging.DEBUG)
+    before = len(_events(w))
+    denied = PermissionError(errno.EACCES, SENTINEL, str(w.data.logs_dir))
+    io_error = OSError(errno.EIO, SENTINEL, str(w.data.logs_dir))
+
+    def check(path, ctx):
+        resp = _get(w, path, token)
+        _assert_error(resp, 503, ADMIN_UNAVAILABLE, ctx)
+        # el 422 se decide antes: gana aunque el log sea ilegible
+        _assert_error(_get(w, f"{path}?limit=0", token), 422, INVALID_LIMIT, ctx)
+
+    for path, names in LOG_ROUTES.items():
+        for name in names:
+            for exc in (denied, io_error):
+                with monkeypatch.context() as m:
+                    _open_raises(m, name, exc)
+                    check(path, (path, name, type(exc).__name__))
+            with monkeypatch.context() as m:
+                _read_raises(m, name)
+                check(path, (path, name, "lectura"))
+    assert _events(w)[before:] == []
+    assert SENTINEL not in caplog.text and str(tmp_path) not in caplog.text
+
+    # la excepción interna lleva un mensaje fijo, sin la ruta ni la causa
+    with monkeypatch.context() as m:
+        _open_raises(m, "traces.jsonl", denied)
+        with pytest.raises(logreader.LogUnreadable) as info:
+            logreader.open_log(w.data.logs_dir / "traces.jsonl")
+    assert str(info.value) == "log_unreadable"
+    assert info.value.__cause__ is None
+    assert info.value.__suppress_context__ is True
+
+    # (c) con `limit` inválido no se abre ningún log
+    with monkeypatch.context() as m:
+        opened = _spy_opens(m)
+        for path, names in LOG_ROUTES.items():
+            opened.clear()
+            _assert_error(_get(w, f"{path}?limit=abc", token), 422, INVALID_LIMIT, path)
+            assert opened == [], path
+            assert _get(w, path, token).status_code == 200, path  # control del espía
+            assert set(opened) == set(names), path
