@@ -2,8 +2,8 @@
 
 @30 CA8 CA9 CA11 CA18. Never writes. Each line is checked before it is used: a
 line that is not valid is skipped and counted, so a damaged or hand-edited log
-cannot break the response. `coverage` and `pages` are checked by content; the other
-listed fields are returned as they are in the file. Any other key is dropped, and
+cannot break the response. Every listed field follows the types and formats (not the
+size caps) `gaplog` applies when writing; `question` and `missing` are free text. Any other key is dropped, and
 the errors of this module never carry a path.
 """
 
@@ -13,13 +13,22 @@ import errno
 import json
 import math
 import os
+import re
 import stat
 from collections import deque
-from collections.abc import Collection, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from gaplog import PAGE_PATH_RE, TRACE_COVERAGE
+from gaplog import (
+    ACCESS_ID_RE,
+    ERROR_RE,
+    GAP_ID_RE,
+    PAGE_PATH_RE,
+    PROVIDER_RE,
+    TRACE_COVERAGE,
+)
 
 DEFAULT_LIMIT: int = 50
 MAX_LIMIT: int = 200
@@ -103,7 +112,57 @@ def _valid_pages(pages: object) -> bool:
     )
 
 
-def _parse_line(raw: bytes, coverages: Collection[str | None]) -> dict[str, Any] | None:
+def _valid_ts(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        datetime.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _valid_count(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _valid_missing(value: object) -> bool:
+    """None is what `gaplog` writes above its total length threshold."""
+    return value is None or (
+        isinstance(value, list) and all(isinstance(item, str) for item in value)
+    )
+
+
+def _matches(
+    pattern: re.Pattern[str], *, optional: bool = True
+) -> Callable[[object], bool]:
+    def check(value: object) -> bool:
+        if value is None:
+            return optional
+        return isinstance(value, str) and pattern.fullmatch(value) is not None
+
+    return check
+
+
+# @30 CA8 CA9 one rule per field, same formats as `gaplog` (coverage goes apart)
+_CHECKS: Mapping[str, Callable[[object], bool]] = {
+    "id": _matches(GAP_ID_RE, optional=False),
+    "ts": _valid_ts,
+    "access_id": _matches(ACCESS_ID_RE),
+    "question": lambda value: isinstance(value, str),
+    "pages": _valid_pages,
+    "missing": _valid_missing,
+    "missing_count": _valid_count,
+    "provider": _matches(PROVIDER_RE),
+    "latency_ms": _valid_count,
+    "error": _matches(ERROR_RE),
+    "gap_id": _matches(GAP_ID_RE),
+}
+
+
+def _parse_line(
+    raw: bytes, fields: Sequence[str], coverages: Collection[str | None]
+) -> dict[str, Any] | None:
     """@30 CA8 CA9 the decoded record, or None if the line is not valid."""
     try:
         record = json.loads(
@@ -120,13 +179,15 @@ def _parse_line(raw: bytes, coverages: Collection[str | None]) -> dict[str, Any]
         return None
     if "coverage" not in record or record["coverage"] not in coverages:
         return None
-    if "pages" in record and not _valid_pages(record["pages"]):
-        return None
+    for field in fields:
+        check = _CHECKS.get(field)
+        if check is not None and field in record and not check(record[field]):
+            return None
     return record
 
 
 def _records(
-    path: Path, coverages: Collection[str | None]
+    path: Path, fields: Sequence[str], coverages: Collection[str | None]
 ) -> Iterator[dict[str, Any] | None]:
     """@30 CA8 CA9 CA18 one item per non-blank line, in file order; None = invalid."""
     handle = open_log(path)
@@ -136,7 +197,7 @@ def _records(
         with handle:
             for raw in handle:
                 if raw.strip():
-                    yield _parse_line(raw, coverages)
+                    yield _parse_line(raw, fields, coverages)
     except OSError:
         raise LogUnreadable from None
 
@@ -150,7 +211,7 @@ def read_recent(
     """@30 CA8 CA9 last `limit` valid lines, newest first, and the invalid count."""
     recent: deque[dict[str, Any]] = deque(maxlen=limit)
     invalid = 0
-    for record in _records(path, coverages):
+    for record in _records(path, fields, coverages):
         if record is None:
             invalid += 1
         else:
@@ -162,7 +223,7 @@ def coverage_totals(path: Path) -> tuple[dict[str, int], int]:
     """@30 CA9 D2 valid traces per coverage over the whole file (`error` = null)."""
     totals = {**dict.fromkeys(TRACE_COVERAGE, 0), "error": 0}
     invalid = 0
-    for record in _records(path, TRACE_COVERAGES):
+    for record in _records(path, TRACE_FIELDS, TRACE_COVERAGES):
         if record is None:
             invalid += 1
         else:
