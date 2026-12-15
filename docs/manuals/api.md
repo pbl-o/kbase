@@ -23,6 +23,7 @@ Manual vivo (antes `docs/reports/2026-12-07-api-manual.md`). Describe la API tal
 | `server/repos.py` | Tipos y protocolos de los repositorios de usuarios (@23), sesiones y auditoría (@24). Sin psycopg; email sin distinguir mayúsculas, solo roles `admin` y `user`. | `User`, `UserRepo`, `ROLES`, `normalize_email`, `DuplicateEmail`, `UnknownRole`, `Session`, `SessionRepo`, `AuditRepo`, `AUDIT_EVENTS` |
 | `server/repos_pg.py` | Repositorios sobre Postgres (@23, @24). SQL parametrizado; no cierran la conexión que reciben. `SharedConnection` abre una sola conexión perezosa y la reabre si se cae. | `PostgresUserRepo`, `PostgresSessionRepo`, `PostgresAuditRepo`, `SharedConnection` |
 | `server/auth.py` | Lógica de login sin HTTP (@24): contraseñas argon2id, token de sesión (en la tabla solo su sha256), `access_id` e `ip_hash` con HMAC, sesiones de 8 h de inactividad y 24 h de tope, máximo 20 activas por usuario. Las rutas HTTP están en `server/main.py` (@25). | `Auth.login`, `Auth.resolve`, `Auth.logout`, `CurrentUser`, `hash_password`, `verify_password`, `derive_access_id`, `AuthUnavailable`, `InvalidLogin` |
+| `server/ratelimit.py` | Límite de intentos de login (@28): contadores en memoria por cuenta (5 fallos) y por IP (20 fallos) en 15 min, bloqueo de 15 min, tope de 10 000 claves; IP real detrás de proxies de confianza (`KB_TRUSTED_PROXIES`). Guarda solo claves HMAC, nunca el email ni la IP. Guía de uso seguro: `docs/manuals/login-limiter.md`. | `LoginLimiter`, `resolve_client_ip`, `parse_trusted_proxies` |
 | `server/eval_harness.py` | Evaluación (`make eval CHAIN= SPEC=`), resultados en `server/eval/results/`. | — |
 
 Recursos que pertenecen a `server/`: `server/prompts/`, `server/messages/`, `server/eval/`, `server/logs/` y `server/tests/` (pytest con la wiki sintética `server/tests/fixtures/wiki`). La wiki que se consulta vive aparte, en `wiki/` (ver `wiki/README.md`).
@@ -41,6 +42,7 @@ Recursos que pertenecen a `server/`: `server/prompts/`, `server/messages/`, `ser
 - `SESSION_SECRET` (@24): llave HMAC para `access_id` e `ip_hash`, de 32 caracteres o más. Va solo en `.env`, entre comillas. Sin ella, `build_auth` falla con `missing_session_secret` (o `session_secret_invalid` si es corta). No firma el token de sesión: el token es aleatorio y en la tabla va su sha256.
   - **Ojo al rotar `SESSION_SECRET`:** cambian todos los `access_id` (y los `ip_hash`), así que las trazas y vacíos nuevos ya no se pueden unir con los anteriores del mismo usuario; las sesiones abiertas siguen valiendo.
 - `KB_ALLOWED_ORIGINS` (@25): orígenes exactos (esquema, host y puerto, sin barra final) aceptados en `Origin` por los POST de `/v1/auth/*` y `/chat/stream`, separados por coma. Sin valor (o vacía) vale `http://localhost:3000`. Las entradas mal formadas se descartan y el log dice `bootstrap_failed code=allowed_origins_invalid`; si no queda ninguna válida, todos esos POST responden 403 (falla cerrado).
+- `KB_TRUSTED_PROXIES` (@28): IP o redes (CIDR) de los proxies de confianza, separadas por coma. Solo si la conexión llega desde una de ellas se lee `X-Forwarded-For` para saber la IP real del cliente; si no, el encabezado se ignora. Sin valor (o vacía) vale `127.0.0.1,::1`. Una entrada inválida (red con bits de host, corchetes, zona `%`, IPv4 mapeada) deja `build_auth` en `None` con `trusted_proxies_invalid`. Detalle y casos borde en `docs/manuals/login-limiter.md`.
 - `KB_TEST_DATABASE_URL` (@23): URL de la base que usa `make test-integration`. Va solo en `.env`, entre comillas. Los tests solo crean y borran sus propios esquemas `test_<hex>`, así que puede apuntar a la misma base local.
 
 > **Rutas viejas en `.env`:** un `.env` escrito antes de @19 puede traer `KB_LOGS_DIR=logs` o `KB_WIKI_DIR=demo/wiki`, que ya no existen. Bórralas, o cámbialas a `server/logs` y `wiki/demo` (R-env-stale en `docs/RISKS.md`).
@@ -142,6 +144,7 @@ Un 503 `{"error":"chat_unavailable"}` (chat) o `{"error":"auth_unavailable"}` (`
 | `wiki_unavailable` | La carpeta de la wiki no existe. | Revisa `KB_WIKI_DIR`. |
 | `missing_database_url` / `missing_session_secret` / `session_secret_invalid` (@24) | `build_auth` no encontró `DATABASE_URL` o `SESSION_SECRET`, o el secreto tiene menos de 32 caracteres. Se informa solo el primero en ese orden. | Revisa `.env` (valores entre comillas). Para comprobar sin mostrar: `[ -n "$SESSION_SECRET" ] && echo ok`. |
 | `allowed_origins_invalid` (@25) | Alguna entrada de `KB_ALLOWED_ORIGINS` no tiene la forma `http(s)://host[:puerto]` en minúsculas. Se descarta; si no queda ninguna, todo POST protegido da 403. | Corrige la lista (sin barra final ni mayúsculas). |
+| `trusted_proxies_invalid` (@28) | Alguna entrada de `KB_TRUSTED_PROXIES` no es una IP o red válida (por ejemplo una red con bits de host, `[::1]` o `fe80::1%eth0`). El log no muestra el valor. | Corrige la lista (redes con su dirección base, sin corchetes ni puertos) o déjala vacía para usar `127.0.0.1,::1`. |
 | `messages_invalid` / `prompts_unavailable` / `chains_invalid` / `chain_unknown` / `provider_without_adapter` | Textos, prompts o cadenas mal formados, o un `KB_CHAIN` inexistente. | Corre `make test`: los tests de @04, @08, @11 y @15 señalan el archivo. |
 
 Otras fallas:
@@ -150,12 +153,13 @@ Otras fallas:
 
   | Ruta | Éxito | Errores (`{"error": …}`) |
   | --- | --- | --- |
-  | `POST /v1/auth/login` (`{"email","password"}`) | 200 `{"access_id","roles"}` + cookie `kb_session` (`HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=86400`) | 403 `csrf_rejected` · 422 `invalid_login` · 401 `invalid_credentials` (con `message`, igual para email inexistente, contraseña incorrecta o cuenta deshabilitada) · 503 `auth_unavailable` |
+  | `POST /v1/auth/login` (`{"email","password"}`) | 200 `{"access_id","roles"}` + cookie `kb_session` (`HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=86400`) | 403 `csrf_rejected` · 422 `invalid_login` · 429 `too_many_attempts` (@28) · 401 `invalid_credentials` (con `message`, igual para email inexistente, contraseña incorrecta o cuenta deshabilitada) · 503 `auth_unavailable` |
   | `POST /v1/auth/logout` | 204 + cookie de borrado (`Max-Age=0`), también sin sesión | 403 `csrf_rejected` · 503 `auth_unavailable` |
   | `GET /v1/me` (no exige `Origin`) | 200 `{"access_id","roles"}` | 401 `session_required` · 503 `auth_unavailable` |
   | `POST /chat/stream` | SSE sin cambios | 503 `chat_unavailable` · 403 `csrf_rejected` · 401 `session_required` · 422 (como antes) |
 
   - **403 `csrf_rejected`:** falta `Origin`, es `null` o no está exactamente en `KB_ALLOWED_ORIGINS`. Se revisa antes de leer el cuerpo.
+  - **429 `too_many_attempts` (@28):** la cuenta o la IP superaron el límite de intentos fallidos. El cuerpo es `{"error":"too_many_attempts","message":<auth_too_many_attempts>}` y el encabezado `Retry-After` dice cuántos segundos faltan. El cuerpo es el mismo si el email existe o no y si el bloqueo es por cuenta o por IP. Se revisa después del 422 y antes de verificar la contraseña. Para volver a cero en local, reinicia la API (`docs/manuals/login-limiter.md` §6).
   - **401 `session_required`:** sin cookie `kb_session`, o la sesión venció, se revocó o el usuario está deshabilitado. Hasta @27 la página de chat muestra el error genérico (R-chat-401).
   - Los roles y el `access_id` salen solo de la sesión; un `role` en el cuerpo, query, encabezado o cookie se ignora.
 - **Evento `error`:** muestra el texto fijo `chat_error`. La causa queda codificada en la traza (`retrieve_*`, `answer_*`, `message_unavailable`, `invalid_result`, `internal_error`, `client_disconnected`).
@@ -170,7 +174,8 @@ Otras fallas:
 ## 8. Rate y tokens
 - Son 3 llamadas por pregunta respondida. En `beta_free` van todas al mismo proyecto de Gemini, así que el RPM del free tier limita a pocas preguntas por minuto, y un 429 de cuota afecta a toda la cadena (R-free-quota).
 - Los tokens no se cuentan: el adaptador no lee `usageMetadata` y la traza guarda `provider=None` (R-trace-provider).
-- No hay rate limit por IP. Solo existe el tope de 1000 caracteres por pregunta.
+- Login (@28): hay límite de intentos fallidos por cuenta y por IP (429 con `Retry-After`; ver §6 y `docs/manuals/login-limiter.md`).
+- El chat sigue sin límite por IP: solo existe el tope de 1000 caracteres por pregunta.
 
 ## 9. Rutas y funcionalidades futuras
 Se actualiza cuando una spec se aprueba (`planificado`) y cuando se implementa (`hecho`). Los ids `@21+` se asignan al crear cada spec en `docs/plans/specs/beta-2-0/`. Diseño en `docs/reports/2026-12-07-plan-sesiones-roles.md`.
@@ -186,6 +191,7 @@ Se actualiza cuando una spec se aprueba (`planificado`) y cuando se implementa (
 | `require_role("admin")` · `GET /v1/admin/traces` · `GET /v1/admin/retrieval/coverage` | Auditoría del tráfico (solo metadatos) y backlog de vacíos para el Admin. | roles y auditoría | idea |
 | `ChatService.events(question, access_id=…)` | `access_id` opaco por usuario en las trazas y vacíos, tomado de la sesión en `server/main.py`. | @25 | hecho |
 | CLI de alta de usuarios (`create-user --role admin\|user`) | Alta del primer Admin, por terminal y con la contraseña pedida por prompt. | @26 | hecho |
+| `server/ratelimit.py` · `KB_TRUSTED_PROXIES` | Límite de intentos de login por cuenta y por IP (429 con `Retry-After`) e IP real detrás de proxies de confianza; guía en `docs/manuals/login-limiter.md`. | @28 | hecho |
 | `WikiSource` (FS → HTTP) | La wiki como servicio de solo lectura. | wiki como servicio | idea |
 | Proveedor, modelo y tokens en las trazas · timeouts por capas · circuit breaker | Refactor del gateway. | refactor API | idea |
 

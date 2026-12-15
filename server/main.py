@@ -22,6 +22,7 @@ from auth import (
     AuthUnavailable,
     CurrentUser,
     InvalidLogin,
+    LoginThrottled,
 )
 from bootstrap import build_allowed_origins, build_auth, build_service
 from chat import ChatService, InvalidQuestion, format_sse, validate_question
@@ -101,6 +102,15 @@ def create_app(
             )
         except InvalidLogin:
             return JSONResponse(_INVALID_LOGIN, status_code=422)
+        except LoginThrottled as exc:  # @28 CA6 same body for account or IP block
+            return JSONResponse(
+                {
+                    "error": "too_many_attempts",
+                    "message": auth.too_many_attempts_message,
+                },
+                status_code=429,
+                headers={"Retry-After": str(exc.retry_after)},
+            )
         except AuthUnavailable:
             return JSONResponse(_AUTH_UNAVAILABLE, status_code=503)
         if result is None:

@@ -22,7 +22,8 @@ from typing import cast
 
 from argon2 import PasswordHasher
 
-from repos import AuditRepo, Session, SessionRepo, UserRepo
+from ratelimit import IPNetwork, LoginLimiter, parse_trusted_proxies
+from repos import AuditRepo, Session, SessionRepo, UserRepo, normalize_email
 
 LOGGER = logging.getLogger("auth")
 
@@ -54,6 +55,14 @@ class InvalidLogin(Exception):
 
 class AuthUnavailable(Exception):
     """@24 CA13 falló un repositorio; el mensaje es solo el código."""
+
+
+class LoginThrottled(Exception):
+    """@28 CA6 cuenta o IP bloqueadas; `retry_after` en segundos (≥ 1)."""
+
+    def __init__(self, retry_after: int) -> None:
+        super().__init__("too_many_attempts")
+        self.retry_after = retry_after
 
 
 # --------------------------------------------------------------------------- CA5
@@ -105,6 +114,11 @@ def hash_ip(secret: str, ip: str | None) -> str | None:
     return _hmac32(secret, "ip:" + ip)
 
 
+def account_key(secret: str, email: str) -> str:
+    """@28 CA8 D6 clave del limitador por cuenta: HMAC del email normalizado (32 hex)."""
+    return _hmac32(secret, "acct:" + normalize_email(email))
+
+
 # --------------------------------------------------------------------------- CA7-CA13
 
 
@@ -126,6 +140,9 @@ class Auth:
         now: Callable[[], datetime] | None = None,
         new_token: Callable[[], str] | None = None,
         lock: AbstractContextManager | None = None,
+        limiter: LoginLimiter | None = None,  # @28 CA6 CA10
+        trusted_proxies: tuple[IPNetwork, ...] | None = None,  # @28 CA8 CA10
+        too_many_attempts_message: str = "",  # @28 CA6 CA10
     ) -> None:
         self._users = users
         self._sessions = sessions
@@ -135,6 +152,13 @@ class Auth:
         self._now = now or (lambda: datetime.now(UTC))
         self._new_token = new_token or new_session_token
         self._lock = lock
+        self.limiter = limiter
+        self.trusted_proxies = (
+            trusted_proxies
+            if trusted_proxies is not None
+            else parse_trusted_proxies(None)
+        )
+        self.too_many_attempts_message = too_many_attempts_message
         # @24 CA8 señuelo: un email inexistente cuesta lo mismo que uno real
         self._decoy_hash = hash_password(secrets.token_urlsafe(32))
 
@@ -173,10 +197,20 @@ class Auth:
         previous_token: str | None,
         ip: str | None,
     ) -> tuple[CurrentUser, str] | None:
-        """@24 CA7-CA10 sesión nueva o None; InvalidLogin / AuthUnavailable."""
+        """@24 CA7-CA10 sesión nueva o None; InvalidLogin / AuthUnavailable.
+
+        @28 CA6 CA7 CA8: con `limiter`, un intento bloqueado levanta LoginThrottled
+        antes de tocar repositorios; el limitador nunca se llama dentro de `_repo`.
+        """
         _validate_login_input(email, password)
         email, password = cast(str, email), cast(str, password)
         ip_hash = self._ip_hash(ip)
+        limiter = self.limiter
+        acct = account_key(self._secret, email) if limiter is not None else ""
+        if limiter is not None:
+            retry_after = limiter.check(acct, ip_hash)
+            if retry_after is not None:
+                raise LoginThrottled(retry_after)
 
         with self._repo("login"):
             user = self._users.get_by_email(email)
@@ -184,11 +218,21 @@ class Auth:
         stored = user.password_hash if user is not None else self._decoy_hash
         ok, new_hash = verify_password(stored, password)
         if user is None or not ok or user.disabled_at is not None:
+            # @28 D8 el fallo cuenta antes de escribir: si la auditoría cae, igual cuenta
+            started = (
+                limiter.record_failure(acct, ip_hash) if limiter is not None else False
+            )
             with self._repo("login"):
                 self._audit.record(
                     "login_failed", actor_id=None, target=None, ip_hash=ip_hash
                 )
+                if started:  # @28 CA8 M4 una sola fila, tras login_failed
+                    self._audit.record(
+                        "login_throttled", actor_id=None, target=None, ip_hash=ip_hash
+                    )
             return None
+        if limiter is not None:
+            limiter.record_success(acct)  # @28 CA5 D5 solo la cuenta
 
         now = self._now()
         if new_hash is not None:

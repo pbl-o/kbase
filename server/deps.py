@@ -13,6 +13,7 @@ from typing import Final
 from fastapi import Request
 
 from auth import SESSION_COOKIE, Auth, AuthUnavailable, CurrentUser
+from ratelimit import parse_trusted_proxies, resolve_client_ip
 
 INVALID_BODY: Final = object()  # @25 CA2 CA5 sentinel: the body is not JSON
 
@@ -27,8 +28,17 @@ class ApiError(Exception):
 
 
 def client_ip(request: Request) -> str | None:
-    """@25 CA1 CA4 peer address as Starlette sees it (@28 replaces it)."""
-    return request.client.host if request.client is not None else None
+    """@25 CA1 CA4 @28 CA8 D7 real client IP: the peer, or X-Forwarded-For from a trusted proxy."""
+    peer = request.client.host if request.client is not None else None
+    auth = request.app.state.auth
+    if auth is None:
+        return peer
+    trusted = getattr(auth, "trusted_proxies", None)
+    if not isinstance(trusted, tuple):
+        trusted = parse_trusted_proxies(None)
+    values = request.headers.getlist("x-forwarded-for")
+    forwarded_for = ",".join(values) if values else None
+    return resolve_client_ip(peer, forwarded_for, trusted)
 
 
 def require_auth(request: Request) -> Auth:
