@@ -343,6 +343,7 @@ def test_30_ca1_role_capabilities_exact_values():
         "admin.traces",
         "admin.coverage",
         "admin.wiki",
+        "admin.audit",  # @34 CA1
     }
     assert perms.ROLE_CAPABILITIES["user"] == {"chat", "me"}
 
@@ -1212,7 +1213,10 @@ def test_30_ca16_audit_failure_never_returns_data(tmp_path):
 
         w.audit.calls.clear()
         _assert_error(_get(w, path, admin_token), 503, AUTH_UNAVAILABLE, path)
-        assert w.audit.calls == [("record", ("admin_view",))]
+        # @34 CA8 la ruta de auditoría falla antes, al leer los eventos
+        audit_route = path == "/v1/admin/audit"
+        first = ("list_recent", (50,)) if audit_route else ("record", ("admin_view",))
+        assert w.audit.calls == [first], path
 
 
 # --------------------------------------------------------------------------- CA17

@@ -11,6 +11,7 @@ import dataclasses
 import hashlib
 import uuid
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from datetime import UTC, datetime, timedelta
 
 from repos import ROLES, DuplicateEmail, UnknownRole, User, UserRepo
@@ -264,3 +265,58 @@ def check_audit_repo_contract(
     )
     _assert_exception_hides(exc, bad)
     assert [tuple(r) for r in read_events()] == expected
+
+
+# --------------------------------------------------------------------------- @34
+
+
+def check_audit_recent_contract(
+    make_env: Callable[
+        [], tuple[object, uuid.UUID, Callable[[], AbstractContextManager[object]]]
+    ],
+) -> None:
+    """@34 CA9 reglas comunes de AuditRepo.list_recent (doble y Postgres).
+
+    `make_env()` devuelve `(repo, actor_id, same_time)`: un repositorio de
+    auditoría vacío, el id de un usuario que ya existe y un administrador de
+    contexto dentro del cual todos los eventos quedan con la misma hora.
+    """
+    from repos import AuditEvent
+
+    fields = [f.name for f in dataclasses.fields(AuditEvent)]
+    assert fields == ["at", "event", "actor_id", "target"], fields
+    assert AuditEvent.__dataclass_params__.frozen is True
+
+    repo, actor, same_time = make_env()
+    assert repo.list_recent(5) == []
+
+    def rows(limit: int) -> list[tuple[object, ...]]:
+        found = repo.list_recent(limit)
+        assert isinstance(found, list), type(found)
+        for item in found:
+            assert isinstance(item, AuditEvent), type(item)
+            assert isinstance(item.at, datetime), type(item.at)
+            assert item.at.utcoffset() is not None, "at sin zona horaria"
+            assert IP_HASH_1 not in repr(item)
+        return [(i.event, i.actor_id, i.target) for i in found]
+
+    # --- dos eventos con la misma hora conservan el orden de inserción
+    with same_time():
+        repo.record("login_ok", actor_id=actor, target=None, ip_hash=IP_HASH_1)
+        repo.record("access_denied", actor_id=actor, target=TARGET_1, ip_hash=None)
+    tied = repo.list_recent(5)
+    assert len(tied) == 2, tied
+    assert tied[0].at == tied[1].at, "same_time() no dio la misma hora"
+    oldest_first: list[tuple[object, ...]] = [
+        ("login_ok", actor, None),
+        ("access_denied", actor, TARGET_1),
+    ]
+    assert rows(5) == oldest_first[::-1]
+
+    # --- actor nulo y más filas: del último insertado al primero, hasta `limit`
+    repo.record("login_failed", actor_id=None, target=None, ip_hash=IP_HASH_1)
+    repo.record("admin_view", actor_id=actor, target=TARGET_1, ip_hash=IP_HASH_1)
+    oldest_first += [("login_failed", None, None), ("admin_view", actor, TARGET_1)]
+    newest_first = oldest_first[::-1]
+    for limit in (1, 2, 3, 4, 200):
+        assert rows(limit) == newest_first[:limit], limit

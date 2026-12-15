@@ -16,6 +16,7 @@ import psycopg
 from psycopg import errors
 
 from repos import (
+    AuditEvent,
     DuplicateEmail,
     Session,
     User,
@@ -69,6 +70,10 @@ SELECT_ACTIVE_SESSIONS = (
 INSERT_AUDIT_EVENT = (
     "insert into audit_events (actor_id, event, target, ip_hash) "
     "values (%s, %s, %s, %s)"
+)
+# @34 CA9 por id (llave primaria), no por hora; ip_hash no se lee
+SELECT_RECENT_AUDIT_EVENTS = (
+    "select at, event, actor_id, target from audit_events order by id desc limit %s"
 )
 
 
@@ -183,6 +188,13 @@ class PostgresAuditRepo:
         conn = self._connect()
         with conn.transaction():
             conn.execute(INSERT_AUDIT_EVENT, (actor_id, event, target, ip_hash))
+
+    def list_recent(self, limit: int) -> list[AuditEvent]:
+        """@34 CA9 del último insertado al primero."""
+        conn = self._connect()
+        with conn.transaction():
+            rows = conn.execute(SELECT_RECENT_AUDIT_EVENTS, (limit,)).fetchall()
+        return [AuditEvent(*row) for row in rows]
 
 
 class SharedConnection:

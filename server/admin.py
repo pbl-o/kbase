@@ -4,19 +4,20 @@
 `include_router`) so they stay visible as `APIRoute` in `app.routes` and the
 deny-by-default test can walk them. Order of answers: session (503/401), role
 (403), admin data (503), `limit` (422), logs (503); `admin_view` is recorded last,
-before any data is returned.
+before any data is returned. @34 adds the audit events (CA1-CA8).
 """
 
 # No `from __future__ import annotations`: FastAPI reads the real annotations.
 import re
 from dataclasses import dataclass
+from datetime import UTC
 from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 
-from auth import AuthUnavailable, CurrentUser
+from auth import AuditEntry, AuthUnavailable, CurrentUser
 from deps import ApiError, client_ip
 from gaplog import GAP_COVERAGE, GAPS_FILENAME, TRACES_FILENAME
 from logreader import (
@@ -30,10 +31,19 @@ from logreader import (
     read_recent,
 )
 from permissions import REQUIRE_ADMIN
+from repos import AUDIT_EVENTS
 from wiki_tools import WikiIndexMissing, WikiReader
 
 _ADMIN_UNAVAILABLE = {"error": "admin_unavailable"}
 _LIMIT_RE = re.compile(r"[1-9][0-9]{0,2}")
+
+# @34 CA5 D2 what `target` may look like, by event; an event without a rule shows null
+_ADMIN_PATH_RE = re.compile(r"/v1/admin(/[a-z][a-z_-]*)+")
+_TARGET_RULES: dict[str, re.Pattern[str]] = {
+    "access_denied": _ADMIN_PATH_RE,
+    "admin_view": _ADMIN_PATH_RE,
+    "user_created": re.compile(r"[0-9a-f]{32}"),  # access_id of the new account
+}
 
 
 @dataclass(frozen=True)
@@ -151,12 +161,40 @@ def wiki_status(
     )
 
 
+def _audit_item(entry: AuditEntry) -> dict[str, str | None]:
+    """@34 CA2 CA4 CA5 public fields of one event; unexpected values become null."""
+    rule = _TARGET_RULES.get(entry.event)
+    target = entry.target
+    if rule is None or target is None or not rule.fullmatch(target):
+        target = None
+    return {
+        "ts": entry.at.astimezone(UTC).isoformat(timespec="milliseconds"),
+        "event": entry.event if entry.event in AUDIT_EVENTS else None,
+        "access_id": entry.access_id,
+        "target": target,
+    }
+
+
+def audit_events(
+    request: Request, user: Annotated[CurrentUser, Depends(REQUIRE_ADMIN)]
+) -> Response:
+    """@34 CA2 CA3 CA6 CA7 CA8 GET /v1/admin/audit: last audit events, newest first."""
+    _admin_data(request)  # D4: same 503 as the other Admin routes
+    limit = parse_limit(request)
+    try:
+        entries = request.app.state.auth.recent_events(limit)
+    except AuthUnavailable:
+        raise ApiError(503, {"error": "auth_unavailable"}) from None
+    return _audited(request, user, {"events": [_audit_item(e) for e in entries]})
+
+
 def register_admin_routes(application: FastAPI) -> None:
     """@30 CA2 CA3 every Admin route is GET and carries REQUIRE_ADMIN."""
     for path, endpoint, name in (
         ("/v1/admin/traces", traces, "admin.traces"),
         ("/v1/admin/retrieval/coverage", retrieval_coverage, "admin.coverage"),
         ("/v1/admin/wiki", wiki_status, "admin.wiki"),
+        ("/v1/admin/audit", audit_events, "admin.audit"),  # @34 CA1
     ):
         application.add_api_route(
             path,
