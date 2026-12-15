@@ -738,6 +738,102 @@ def test_30_ca8_invalid_lines_counted_never_500(tmp_path):
             assert _get(w, path, token).status_code == 200, (path, key)
 
 
+# Contenido que `gaplog` nunca escribe, por campo común a los dos archivos.
+BAD_FIELDS = {
+    "ts": ["/srv/x", "ayer", "", 5, None, {}],
+    "access_id": ["/srv/x", "a b", "", "a" * 65, 5, {}],
+    "question": [None, 5, {"t": "x"}, ["x"]],
+    "missing": ["x", {"a": 1}, [1], [None], [["x"]]],
+    "missing_count": [-1, 1.5, True, "1", None, []],
+}
+BAD_TRACE_FIELDS = {
+    "provider": ["/srv/x", "", 5, {"t": "x"}],
+    "latency_ms": [-1, 1.5, True, "hola", None, {}],
+    "error": ["/srv/app/secreto.txt", "Error X", "", 5, {}],
+    "gap_id": ["/srv/x", "a.b", "", 5, []],
+}
+BAD_GAP_FIELDS = {"id": ["/srv/x", "a.b", "", 5, None, []]}
+
+
+def test_30_ca8_field_content_validated(tmp_path):
+    """@30 CA8 CA9 un campo con tipo o formato que gaplog no escribe invalida la línea."""
+    w = _world(tmp_path)
+    token = _token(w, ADMIN_EMAIL)
+
+    def counts():
+        resp = _get(w, COVERAGE, token)
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        traces = _traces(w, token)
+        return len(traces["traces"]), sum(body["totals"].values()), len(body["gaps"])
+
+    _write_log(w, "traces.jsonl", [_trace("q")])
+    _write_log(w, "gaps.jsonl", [_gap("q")])
+    assert counts() == (1, 1, 1)  # control
+    for field, values in (BAD_FIELDS | BAD_TRACE_FIELDS).items():
+        for value in values:
+            _write_log(w, "traces.jsonl", [_trace("q") | {field: value}])
+            assert counts() == (0, 0, 1), (field, value)
+            assert _traces(w, token)["invalid_lines"] == 1, (field, value)
+    _write_log(w, "traces.jsonl", [_trace("q")])
+    for field, values in (BAD_FIELDS | BAD_GAP_FIELDS).items():
+        for value in values:
+            _write_log(w, "gaps.jsonl", [_gap("q") | {field: value}])
+            assert counts() == (1, 1, 0), (field, value)
+            body = _get(w, COVERAGE, token).json()
+            assert body["invalid_lines"] == 1, (field, value)
+
+
+def test_30_ca8_everything_gaplog_writes_is_readable(tmp_path):
+    """@30 CA8 CA9 escribe con LogWriter y lee por la API: si los formatos se separan, falla."""
+    import logreader
+    from gaplog import LogWriter
+
+    # todo campo que sale tiene su regla; coverage se valida aparte
+    shown = set(logreader.TRACE_FIELDS) | set(logreader.GAP_FIELDS)
+    assert set(logreader._CHECKS) == shown - {"coverage"}
+
+    w = _world(tmp_path)
+    token = _token(w, ADMIN_EMAIL)
+    for name in ("traces.jsonl", "gaps.jsonl"):
+        (w.data.logs_dir / name).unlink()
+    writer = LogWriter(w.data.logs_dir)
+    cases = [
+        {"coverage": "full", "pages": ["a/b.md"], "missing": []},
+        {"coverage": "partial", "pages": ["a.md"], "missing": ["dato"]},
+        {"coverage": "none", "pages": [], "missing": ["x" * 600, "y" * 600]},
+        {"coverage": None, "pages": [], "missing": []},
+    ]
+    for access_id in (None, "a" * 32):
+        for case in cases:
+            gap_id = None
+            if case["coverage"] in ("partial", "none"):
+                gap_id = writer.record_gap(access_id=access_id, question="¿q?", **case)
+                assert gap_id
+            assert writer.record_trace(
+                access_id=access_id,
+                question="¿q?",
+                provider=None if access_id is None else "gemini_free",
+                latency_ms=0,
+                error="internal_error" if case["coverage"] is None else None,
+                gap_id=gap_id,
+                **case,
+            )
+    body = _traces(w, token)
+    assert (len(body["traces"]), body["invalid_lines"]) == (8, 0)
+    resp = _get(w, COVERAGE, token).json()
+    assert resp["totals"] == {"full": 2, "partial": 2, "none": 2, "error": 2}
+    assert (len(resp["gaps"]), resp["invalid_lines"]) == (4, 0)
+
+    # mismas claves y valores que el archivo: detecta un campo renombrado o quitado
+    def written(name):
+        lines = (w.data.logs_dir / name).read_text("utf-8").splitlines()
+        return [json.loads(line) for line in reversed(lines)]
+
+    assert body["traces"] == written("traces.jsonl")
+    assert resp["gaps"] == written("gaps.jsonl")
+
+
 # --------------------------------------------------------------------------- CA9
 
 
