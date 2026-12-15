@@ -1,13 +1,14 @@
 """Read-only Admin routes under /v1/admin/*: metadata only, never wiki text.
 
-@30 CA2 CA10-CA13 CA16 CA17. Routes are added straight to the app (not with
+@30 CA2 CA7-CA13 CA16-CA18. Routes are added straight to the app (not with
 `include_router`) so they stay visible as `APIRoute` in `app.routes` and the
 deny-by-default test can walk them. Order of answers: session (503/401), role
-(403), admin data (503), then the route itself; `admin_view` is recorded last,
+(403), admin data (503), `limit` (422), logs (503); `admin_view` is recorded last,
 before any data is returned.
 """
 
 # No `from __future__ import annotations`: FastAPI reads the real annotations.
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any
@@ -17,10 +18,22 @@ from fastapi.responses import JSONResponse, Response
 
 from auth import AuthUnavailable, CurrentUser
 from deps import ApiError, client_ip
+from gaplog import GAP_COVERAGE, GAPS_FILENAME, TRACES_FILENAME
+from logreader import (
+    DEFAULT_LIMIT,
+    GAP_FIELDS,
+    MAX_LIMIT,
+    TRACE_COVERAGES,
+    TRACE_FIELDS,
+    LogUnreadable,
+    coverage_totals,
+    read_recent,
+)
 from permissions import REQUIRE_ADMIN
 from wiki_tools import WikiIndexMissing, WikiReader
 
 _ADMIN_UNAVAILABLE = {"error": "admin_unavailable"}
+_LIMIT_RE = re.compile(r"[1-9][0-9]{0,2}")
 
 
 @dataclass(frozen=True)
@@ -39,6 +52,18 @@ def _admin_data(request: Request) -> AdminData:
     return data
 
 
+def parse_limit(request: Request) -> int:
+    """@30 CA8 CA9 by hand: FastAPI's own validation would answer `{"detail": ...}`."""
+    values = request.query_params.getlist("limit")
+    if not values:
+        return DEFAULT_LIMIT
+    if len(values) == 1 and _LIMIT_RE.fullmatch(values[0]):
+        limit = int(values[0])
+        if limit <= MAX_LIMIT:
+            return limit
+    raise ApiError(422, {"error": "invalid_limit"})
+
+
 def _audited(request: Request, user: CurrentUser, body: dict[str, Any]) -> Response:
     """@30 CA12 CA16 D4 record `admin_view`, then answer 200; no record, no data.
 
@@ -49,12 +74,47 @@ def _audited(request: Request, user: CurrentUser, body: dict[str, Any]) -> Respo
         request.app.state.auth.record_event(
             "admin_view",
             actor_id=user.user_id,
-            target=request.scope["path"],  # no query, independent of Host
+            target=request.scope["route"].path,  # the declared path, not client text
             ip=client_ip(request),
         )
     except AuthUnavailable:
         raise ApiError(503, {"error": "auth_unavailable"}) from None
     return response
+
+
+def traces(
+    request: Request, user: Annotated[CurrentUser, Depends(REQUIRE_ADMIN)]
+) -> Response:
+    """@30 CA7 CA8 CA11 CA18 GET /v1/admin/traces: last traces, metadata only."""
+    logs_dir = _admin_data(request).logs_dir
+    limit = parse_limit(request)
+    try:
+        rows, invalid = read_recent(
+            logs_dir / TRACES_FILENAME, TRACE_FIELDS, limit, TRACE_COVERAGES
+        )
+    except LogUnreadable:
+        raise ApiError(503, _ADMIN_UNAVAILABLE) from None
+    return _audited(request, user, {"traces": rows, "invalid_lines": invalid})
+
+
+def retrieval_coverage(
+    request: Request, user: Annotated[CurrentUser, Depends(REQUIRE_ADMIN)]
+) -> Response:
+    """@30 CA9 CA11 CA18 GET /v1/admin/retrieval/coverage: totals and last gaps."""
+    logs_dir = _admin_data(request).logs_dir
+    limit = parse_limit(request)
+    try:
+        totals, bad_traces = coverage_totals(logs_dir / TRACES_FILENAME)
+        gaps, bad_gaps = read_recent(
+            logs_dir / GAPS_FILENAME, GAP_FIELDS, limit, GAP_COVERAGE
+        )
+    except LogUnreadable:
+        raise ApiError(503, _ADMIN_UNAVAILABLE) from None
+    return _audited(
+        request,
+        user,
+        {"totals": totals, "gaps": gaps, "invalid_lines": bad_traces + bad_gaps},
+    )
 
 
 def _safe_text(value: str) -> str:
@@ -93,7 +153,11 @@ def wiki_status(
 
 def register_admin_routes(application: FastAPI) -> None:
     """@30 CA2 CA3 every Admin route is GET and carries REQUIRE_ADMIN."""
-    for path, endpoint, name in (("/v1/admin/wiki", wiki_status, "admin.wiki"),):
+    for path, endpoint, name in (
+        ("/v1/admin/traces", traces, "admin.traces"),
+        ("/v1/admin/retrieval/coverage", retrieval_coverage, "admin.coverage"),
+        ("/v1/admin/wiki", wiki_status, "admin.wiki"),
+    ):
         application.add_api_route(
             path,
             endpoint,

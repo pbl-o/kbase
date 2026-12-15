@@ -1,6 +1,6 @@
 """Role -> capabilities map and the role check for protected routes.
 
-@30 CA1-CA6 CA16 CA17. The server decides: roles come only from the session
+@30 CA1-CA7 CA16 CA17. The server decides: roles come only from the session
 (`deps.current_user`), never from the query, headers, cookies or body.
 """
 
@@ -43,7 +43,9 @@ def require_role(role: str) -> Callable[[Request], CurrentUser]:
             request.app.state.auth.record_event(
                 "access_denied",
                 actor_id=user.user_id,
-                target=request.scope["path"],  # no query, independent of Host
+                target=request.scope[
+                    "route"
+                ].path,  # the declared path, not client text
                 ip=client_ip(request),
             )
         except AuthUnavailable:
