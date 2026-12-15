@@ -1410,6 +1410,7 @@ def test_24_ca15_manual_rotation_notice_and_risks():
     @28 CA11 R-login-ratelimit puede estar `abierto` o `cerrado (@28, AAAA-MM-DD)`;
     el estado cerrado lo verifica test_28_ca11_message_key_docs_and_risks.
     """
+    require_local_doc(API_MANUAL)  # manuales locales desde 2026-12-15
     manual = API_MANUAL.read_text(encoding="utf-8")
 
     s1 = section(manual, "1. Componentes (`server/`)")

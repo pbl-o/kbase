@@ -476,6 +476,16 @@ def test_21_ca6_deny_proposal_report():
 
 def test_21_ca7_manual_env_example_and_risks():
     """@21 CA7 manual §3 y §9, comentarios de KB_WIKI_DIR en el ejemplo y fila R-uvicorn corregida."""
+    example = ENV_EXAMPLE.read_text(encoding="utf-8").splitlines()
+    assert "# KB_WIKI_DIR=wiki/demo" in [ln.strip() for ln in example]
+    assert any(
+        ln.lstrip().startswith("#") and "wiki sintética" in ln for ln in example
+    ), example
+    for ln in example:
+        if ln.strip() and not ln.lstrip().startswith("#"):
+            assert ln.rstrip().endswith("="), "línea sin comentar con valor"
+
+    require_local_doc(API_MANUAL)  # manuales locales desde 2026-12-15
     manual = API_MANUAL.read_text(encoding="utf-8")
     s3 = section(manual, "3. Cómo levantarla")
     assert s3, "falta la sección ## 3. Cómo levantarla"
@@ -492,15 +502,6 @@ def test_21_ca7_manual_env_example_and_risks():
     s9_lines = [ln.strip() for ln in s9.splitlines()]
     assert MANUAL_ROW_21 in s9_lines, s9
     assert MANUAL_ROW_OLD not in s9_lines
-
-    example = ENV_EXAMPLE.read_text(encoding="utf-8").splitlines()
-    assert "# KB_WIKI_DIR=wiki/demo" in [ln.strip() for ln in example]
-    assert any(
-        ln.lstrip().startswith("#") and "wiki sintética" in ln for ln in example
-    ), example
-    for ln in example:
-        if ln.strip() and not ln.lstrip().startswith("#"):
-            assert ln.rstrip().endswith("="), "línea sin comentar con valor"
 
     require_local_doc(RISKS)
     risks = RISKS.read_text(encoding="utf-8")
@@ -519,7 +520,7 @@ def test_21_ca7_manual_env_example_and_risks():
 
 
 def test_21_ca8_gitignore_local_docs():
-    """@21 CA8 .gitignore tiene el bloque `# @21 CA8` + docs/plans/, docs/reports/, docs/RISKS.md; no ignora docs/manuals/."""
+    """@21 CA8 .gitignore tiene el bloque `# @21 CA8` + docs/plans/, docs/reports/, docs/RISKS.md; docs/manuals/ se ignora desde 2026-12-15."""
     lines = GITIGNORE.read_text(encoding="utf-8").splitlines()
     starts = [
         i
@@ -532,6 +533,7 @@ def test_21_ca8_gitignore_local_docs():
     # sin copias sueltas fuera del bloque (test_19_ca6 las ocultaría al usar un conjunto)
     for rule in GITIGNORE_21:
         assert lines.count(rule) == 1, rule
+    assert lines.count("docs/manuals/") == 1, lines
 
     for ln in lines:
         rule = ln.strip()
@@ -539,7 +541,6 @@ def test_21_ca8_gitignore_local_docs():
             continue
         core = rule.lstrip("/").rstrip("/")
         assert core not in ("docs", "docs/*", "docs/**"), ln
-        assert not core.startswith("docs/manuals"), ln
 
 
 def test_21_ca8_test_19_ca6_accepts_only_the_block():
@@ -556,7 +557,7 @@ def test_21_ca8_test_19_ca6_accepts_only_the_block():
 
 
 def test_21_ca9_local_docs_untracked():
-    """@21 CA9 git ls-files no lista docs/plans, docs/reports ni docs/RISKS.md; sí docs/manuals."""
+    """@21 CA9 git ls-files no lista docs/plans, docs/reports, docs/RISKS.md ni docs/manuals."""
     if shutil.which("git") is None:
         pytest.skip("sin git")
     probe = subprocess.run(
@@ -581,9 +582,8 @@ def test_21_ca9_local_docs_untracked():
         )
         return res.stdout.strip()
 
-    tracked = ls_files("docs/plans", "docs/reports", "docs/RISKS.md")
+    tracked = ls_files("docs/plans", "docs/reports", "docs/RISKS.md", "docs/manuals")
     assert tracked == "", tracked.splitlines()[:5]
-    assert ls_files("docs/manuals") != ""
 
 
 # --------------------------------------------------------------------------- CA10

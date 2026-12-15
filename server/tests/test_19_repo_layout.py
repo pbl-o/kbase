@@ -445,6 +445,7 @@ def test_19_ca6_gitignore_lines():
         for i, ln in enumerate(lines)
     ):
         rules -= set(GITIGNORE_21)
+    rules.discard("docs/manuals/")  # manuales locales desde 2026-12-15
     expected = set(GITIGNORE_ADDED) | {
         k for k in GITIGNORE_KEPT if not k.startswith("#")
     }

@@ -791,6 +791,14 @@ def test_28_ca11_message_key_docs_and_risks():
     assert idx[0] > 0 and lines[idx[0] - 1] == "# @28 CA6", lines[idx[0] - 1]
     assert _YAML_SUBSET_LINE.match(lines[idx[0]]), lines[idx[0]]
 
+    env_lines = ENV_EXAMPLE.read_text(encoding="utf-8").splitlines()
+    assert env_lines.count("KB_TRUSTED_PROXIES=") == 1
+    i = env_lines.index("KB_TRUSTED_PROXIES=")
+    assert (
+        i > 0 and env_lines[i - 1].startswith("#") and "# @28 CA10" in env_lines[i - 1]
+    )
+
+    require_local_doc(API_MANUAL)  # manuales locales desde 2026-12-15
     manual = API_MANUAL.read_text(encoding="utf-8")
     assert "server/ratelimit.py" in section(manual, "1. Componentes (`server/`)")
     s2 = section(manual, "2. Variables de entorno")
@@ -815,13 +823,6 @@ def test_28_ca11_message_key_docs_and_risks():
     rows_28 = [r for r in rows if "@28" in _cells(r)[spec_col]]
     assert rows_28, rows
     assert all("/v1/auth/login" not in r for r in rows_28), rows_28
-
-    env_lines = ENV_EXAMPLE.read_text(encoding="utf-8").splitlines()
-    assert env_lines.count("KB_TRUSTED_PROXIES=") == 1
-    i = env_lines.index("KB_TRUSTED_PROXIES=")
-    assert (
-        i > 0 and env_lines[i - 1].startswith("#") and "# @28 CA10" in env_lines[i - 1]
-    )
 
     require_local_doc(RISKS)  # @21 CA10
     risks = RISKS.read_text(encoding="utf-8")
@@ -966,8 +967,8 @@ def test_28_ca12_checker_self_test():
 
 
 def test_28_ca12_limiter_manual():
-    """@28 CA12 manual versionado del limitador: encabezados, cadenas e IP/URL/emails permitidos."""
-    assert LIMITER_MANUAL.is_file(), "falta docs/manuals/login-limiter.md"
+    """@28 CA12 manual local del limitador: encabezados, cadenas e IP/URL/emails permitidos."""
+    require_local_doc(LIMITER_MANUAL)  # manuales locales desde 2026-12-15
     text = LIMITER_MANUAL.read_text(encoding="utf-8")
     lines = text.splitlines()
 

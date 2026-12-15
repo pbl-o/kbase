@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 
 import yaml
+from conftest import require_local_doc
 from test_21_secrets_stage1 import (
     API_DEV_RECIPE,
     FROZEN_TARGETS,
@@ -206,6 +207,18 @@ def test_22_ca4_app_does_not_create_tables():
 
 def test_22_ca5_manual_and_env_example():
     """@22 CA5 manual §2, §3 y fila §9 en hecho; .env.example con POSTGRES_PASSWORD= tras `# @22 CA5`."""
+    example_text = ENV_EXAMPLE.read_text(encoding="utf-8")
+    example = example_text.splitlines()
+    pairs = [
+        i
+        for i in range(len(example) - 1)
+        if example[i].lstrip().startswith("#")
+        and "# @22 CA5" in example[i]
+        and example[i + 1] == "POSTGRES_PASSWORD="
+    ]
+    assert len(pairs) == 1, example
+
+    require_local_doc(API_MANUAL)  # manuales locales desde 2026-12-15
     manual = API_MANUAL.read_text(encoding="utf-8")
 
     s2 = section(manual, "2. Variables de entorno")
@@ -236,14 +249,3 @@ def test_22_ca5_manual_and_env_example():
     assert any(
         "`server/` repositorio + migraciones SQL (Postgres)" in ln for ln in s9_lines
     ), s9_lines
-
-    example_text = ENV_EXAMPLE.read_text(encoding="utf-8")
-    example = example_text.splitlines()
-    pairs = [
-        i
-        for i in range(len(example) - 1)
-        if example[i].lstrip().startswith("#")
-        and "# @22 CA5" in example[i]
-        and example[i + 1] == "POSTGRES_PASSWORD="
-    ]
-    assert len(pairs) == 1, example

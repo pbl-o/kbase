@@ -21,6 +21,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from conftest import require_local_doc
 from test_21_secrets_stage1 import (
     API_DEV_RECIPE,
     ENV_TARGETS,
@@ -446,6 +447,7 @@ def test_23_ca8_env_example_and_manual_vars():
     assert '"KB_TEST_DATABASE_URL" not in example_text' not in src
     assert 'example[i + 1] == "POSTGRES_PASSWORD="' in src
 
+    require_local_doc(API_MANUAL)  # manuales locales desde 2026-12-15
     manual = API_MANUAL.read_text(encoding="utf-8")
     s2 = section(manual, "2. Variables de entorno")
     assert s2, "falta la sección ## 2. Variables de entorno"
@@ -460,6 +462,7 @@ def test_23_ca8_env_example_and_manual_vars():
 
 def test_23_ca9_manual_lists_repo_modules():
     """@23 CA9 manual §1 con repos.py y repos_pg.py, §3 con make test-integration y formato 5433, §9 fila @23."""
+    require_local_doc(API_MANUAL)  # manuales locales desde 2026-12-15
     manual = API_MANUAL.read_text(encoding="utf-8")
 
     s1 = section(manual, "1. Componentes (`server/`)")

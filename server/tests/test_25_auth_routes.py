@@ -747,6 +747,13 @@ def _cells(row: str) -> list[str]:
 
 def test_25_ca9_docs_risks_env_example():
     """@25 CA9 manual (rutas, códigos, §2 KB_ALLOWED_ORIGINS, §9 @25), .env.example y RISKS R-chat-401."""
+    lines = ENV_EXAMPLE.read_text(encoding="utf-8").splitlines()
+    assert lines.count("KB_ALLOWED_ORIGINS=") == 1
+    i = lines.index("KB_ALLOWED_ORIGINS=")
+    assert i > 0
+    assert lines[i - 1].startswith("#") and "# @25 CA9" in lines[i - 1], lines[i - 1]
+
+    require_local_doc(API_MANUAL)  # manuales locales desde 2026-12-15
     manual = API_MANUAL.read_text(encoding="utf-8")
     for needle in (
         "POST /v1/auth/login",
@@ -777,12 +784,6 @@ def test_25_ca9_docs_risks_env_example():
         specs = spec_of(needle)
         assert specs, needle
         assert all("@25" in s for s in specs), (needle, specs)
-
-    lines = ENV_EXAMPLE.read_text(encoding="utf-8").splitlines()
-    assert lines.count("KB_ALLOWED_ORIGINS=") == 1
-    i = lines.index("KB_ALLOWED_ORIGINS=")
-    assert i > 0
-    assert lines[i - 1].startswith("#") and "# @25 CA9" in lines[i - 1], lines[i - 1]
 
     require_local_doc(RISKS)  # @21 CA10
     for line in RISKS.read_text(encoding="utf-8").splitlines():
