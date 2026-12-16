@@ -76,6 +76,7 @@ const AX: AuthTexts = {
   loginUnavailable: "A-UNAV",
   sessionUnavailable: "A-SESS",
   authInvalidCredentials: "A-INVALID",
+  authTooManyAttempts: "A-MANY", // @28 CA6
 };
 
 const TX: UiTexts = {
@@ -239,7 +240,9 @@ describe("@27 CA4 login", () => {
       [401, json({ error: "session_required" }), "unavailable"],
       [401, "no es json", "unavailable"],
       [403, json({ error: "csrf_rejected" }), "unavailable"],
-      [429, json({ error: "too_many_attempts" }), "unavailable"],
+      // @28 CA6 aviso propio, también si el 429 no trae el cuerpo de la API
+      [429, json({ error: "too_many_attempts" }), "too_many_attempts"],
+      [429, "no es json", "too_many_attempts"],
       [503, json({ error: "auth_unavailable" }), "unavailable"],
       [500, json({}), "unavailable"],
     ];
@@ -307,6 +310,7 @@ describe("@27 CA6 loginNoticeText", () => {
     expect(loginNoticeText({ kind: "invalid_input" }, AX)).toBe("A-EMPTY");
     expect(loginNoticeText("too_long", AX)).toBe("A-LONG");
     expect(loginNoticeText({ kind: "unavailable" }, AX)).toBe("A-UNAV");
+    expect(loginNoticeText({ kind: "too_many_attempts" }, AX)).toBe("A-MANY"); // @28 CA6
     expect(loginNoticeText("ok", AX)).toBeNull();
     expect(loginNoticeText({ kind: "ok" }, AX)).toBeNull();
   });
@@ -438,6 +442,7 @@ const EXPECTED_KEYS: Record<keyof AuthTexts, string> = {
   loginUnavailable: "login_unavailable",
   sessionUnavailable: "session_unavailable",
   authInvalidCredentials: "auth_invalid_credentials",
+  authTooManyAttempts: "auth_too_many_attempts", // @28 CA6
 };
 
 function synthYaml(overrides: Record<string, string | null> = {}): string {

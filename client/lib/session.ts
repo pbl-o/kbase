@@ -15,6 +15,7 @@ export type LoginResult =
   | { kind: "ok" }
   | { kind: "invalid_credentials" }
   | { kind: "invalid_input" }
+  | { kind: "too_many_attempts" } // @28 CA6
   | { kind: "unavailable" };
 export type LogoutResult = { kind: "ok" } | { kind: "unavailable" };
 export type LoginCheck = "ok" | "empty" | "too_long";
@@ -79,6 +80,7 @@ export async function login(
     });
     if (response.status === 200) return { kind: "ok" };
     if (response.status === 422) return { kind: "invalid_input" };
+    if (response.status === 429) return { kind: "too_many_attempts" }; // @28 CA6
     if (response.status === 401) {
       const body = await readJson(response);
       if (isRecord(body) && body.error === "invalid_credentials") {

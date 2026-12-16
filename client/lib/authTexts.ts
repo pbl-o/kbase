@@ -15,6 +15,7 @@ export const AUTH_TEXT_KEYS = {
   loginUnavailable: "login_unavailable",
   sessionUnavailable: "session_unavailable",
   authInvalidCredentials: "auth_invalid_credentials", // existing @24 key, reused
+  authTooManyAttempts: "auth_too_many_attempts", // existing @28 key, reused
 } as const;
 
 export type AuthTexts = { [K in keyof typeof AUTH_TEXT_KEYS]: string };
@@ -49,6 +50,8 @@ export function loginNoticeText(
       return texts.loginTooLong;
     case "invalid_credentials":
       return texts.authInvalidCredentials;
+    case "too_many_attempts": // @28 CA6
+      return texts.authTooManyAttempts;
     case "unavailable":
       return texts.loginUnavailable;
   }
