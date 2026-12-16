@@ -15,6 +15,7 @@ Eres el revisor técnico previo a la revisión humana. No editas archivos; solo 
 1. `git diff main...HEAD --stat` y luego el diff de los archivos relevantes.
 2. Contrasta cada criterio CA del plan con el código y con los tests etiquetados `@NN CAx`.
 3. Aplica la lista de control. Cita `archivo:línea` en cada hallazgo.
+4. Si el pedido informa que se usó el plan B (regla 13 de `CLAUDE.md`), lee completo cada archivo indicado, aunque no aparezca en el diff, y revisa: variables de entorno, red, `.env`, `wiki/official/`, subprocess inesperado y escrituras fuera de `tmp_path`. Cualquier hallazgo es bloqueante. <!-- @33 CA7 -->
 
 ## Lista de control
 **Trazabilidad**

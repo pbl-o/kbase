@@ -50,6 +50,8 @@
 10. Permisos: la autorización se decide solo en el servidor; la UI solo muestra u oculta.
 11. Datos de usuario: ningún rol ni dato de usuario viene del cliente: el servidor los obtiene de la sesión.
 12. Secretos: contraseñas y llaves de sesión nunca en git, logs ni mensajes.
+13. Choques con las reglas `deny`: ante un rechazo, detenerse, no reintentar por otra vía e informar qué se rechazó y la regla probable, distinguiendo hecho de deducción. Plan B, solo para crear o editar archivos, ante un falso positivo claro y con autorización humana explícita para esa spec y ese archivo: (a) crear o editar el archivo con Write o Edit, sin ejecutarlo; (b) la sesión principal lo lee completo y busca variables de entorno, red, `.env`, `wiki/official/`, subprocess inesperado y escrituras fuera de `tmp_path`; (c) solo si está limpio, la sesión principal ejecuta ruff y pytest en comandos Bash cortos, sin código dentro; (d) `/code-reviewer @NN` antes del commit, avisando que se usó el plan B. Si el rechazo es legítimo, dudoso, del hook (`BLOQUEADO:`) o de otro tipo de comando (por ejemplo, una búsqueda), no hay plan B: informar y decide la persona. Nunca relajar las reglas. Detalle en `docs/manuals/harness-deny.md` (local). <!-- @33 CA5 -->
+14. Planes nuevos: antes de crear uno, avisar (id, tema y motivo) y tener autorización humana explícita; una pregunta no es autorización. Si la persona escribe `/spec-creator` con `@new`, o con `@NN` sin archivo existente, esa es la autorización. <!-- @33 CA9 -->
 
 ## Fuera de alcance en la Beta 2.0
 RAG, staging, crossover, dashboards. Si una tarea lo requiere, detenerse y avisar.

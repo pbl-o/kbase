@@ -21,6 +21,7 @@ Escribes tests deterministas ANTES de la implementación, a partir del plan indi
 - Wikis sintéticas en `tmp_path`; nunca contenido real de `wiki/`.
 - Valores de configuración (límites, timeouts, textos) se leen de la configuración y de `server/messages/es-CL.yaml`, no se escriben a mano.
 - Al menos un test por CA; si un CA no se puede probar tal como está escrito, repórtalo en vez de inventar el comportamiento.
+- Si una regla `deny` o el hook (`BLOQUEADO:`) rechaza un comando, detente: no reintentes por otra vía. Informa a la sesión principal qué se rechazó, la regla probable y si es hecho o deducción. El plan B (regla 13 de `CLAUDE.md`) solo vale para crear o editar archivos, ante reglas `deny` y si el pedido cita la autorización humana para esa spec y ese archivo; en ese caso crea o edita el archivo con Write o Edit, no lo ejecutes y, en la Salida, informa `no ejecutado: plan B` en lugar del resultado de `make test`. <!-- @33 CA6 -->
 
 ## Prioridades de la Beta (cuando el plan las toque)
 1. `coverage.py`: `none` o `pages == []` → `no_answer` sin llamadas de generación; `partial` → termina con `partial_notice`.
