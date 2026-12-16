@@ -46,8 +46,8 @@ chat_connection_failed: "Se perdió la conexión. Inténtalo de nuevo."
 # @23 CA6
 integration_missing_test_db_url: "Falta KB_TEST_DATABASE_URL en .env: las pruebas de integración necesitan la base de pruebas (ver docs/manuals/api.md §3)."
 
-# @24 CA14
-auth_invalid_credentials: "El email o la contraseña no son correctos."
+# @24 CA14 @32 CA11
+auth_invalid_credentials: "El correo o la contraseña no son correctos."
 # @28 CA6
 auth_too_many_attempts: "Hubo demasiados intentos. Espera unos minutos y vuelve a intentarlo."
 
@@ -170,3 +170,45 @@ admin_col_event: "Evento"
 
 # @31 CA10
 admin_col_target: "Ruta o cuenta afectada"
+
+# @32 CA10
+header_brand: "KB · Base de Conocimiento"
+
+# @32 CA10
+header_login_link: "Iniciar sesión"
+
+# @32 CA10
+header_logout_button: "Cerrar sesión"
+
+# @32 CA10
+header_prices_link: "Precios"
+
+# @32 CA10
+header_more_link: "Más"
+
+# @32 CA10
+header_profile_link: "Mi perfil"
+
+# @32 CA10
+header_menu_toggle: "Abrir o cerrar el menú"
+
+# @32 CA10
+logout_unavailable: "No pudimos cerrar tu sesión. Inténtalo de nuevo en unos minutos."
+
+# @32 CA10
+coming_soon_text: "Próximamente."
+
+# @32 CA10
+profile_title: "Tu perfil"
+
+# @32 CA10
+profile_role_label: "Rol"
+
+# @32 CA10
+profile_role_admin: "Administrador"
+
+# @32 CA10
+profile_role_user: "Usuario"
+
+# @32 CA10
+profile_role_none: "Sin rol asignado"
