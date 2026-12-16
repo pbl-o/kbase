@@ -80,3 +80,93 @@ login_unavailable: "No pudimos iniciar sesión en este momento. Inténtalo de nu
 
 # @27 CA11
 session_unavailable: "No pudimos verificar tu sesión. Recarga la página en unos minutos."
+
+# @31 CA10
+admin_title: "Administración"
+
+# @31 CA10
+admin_forbidden: "No tienes permiso para ver esta página."
+
+# @31 CA10
+admin_unavailable: "No pudimos cargar esta información. Recarga la página en unos minutos."
+
+# @31 CA10
+admin_empty_list: "No hay datos para mostrar."
+
+# @31 CA10
+admin_invalid_lines: "Líneas del registro que no se pudieron leer:"
+
+# @31 CA10
+admin_traces_heading: "Últimas preguntas"
+
+# @31 CA10
+admin_coverage_heading: "Cobertura de las respuestas"
+
+# @31 CA10
+admin_totals_heading: "Total de preguntas por cobertura (todo el registro)"
+
+# @31 CA10
+admin_gaps_heading: "Últimas preguntas sin respuesta completa"
+
+# @31 CA10
+admin_wiki_heading: "Estado de la wiki"
+
+# @31 CA10
+admin_index_present: "El índice de la wiki está disponible."
+
+# @31 CA10
+admin_index_missing: "Falta el índice de la wiki."
+
+# @31 CA10
+admin_page_count: "Páginas cargadas:"
+
+# @31 CA10
+admin_skipped_heading: "Archivos omitidos"
+
+# @31 CA10
+admin_audit_heading: "Últimos eventos de acceso"
+
+# @31 CA10
+admin_col_time: "Fecha y hora (UTC)"
+
+# @31 CA10
+admin_col_access_id: "Id de acceso"
+
+# @31 CA10
+admin_col_question: "Pregunta"
+
+# @31 CA10
+admin_col_coverage: "Cobertura"
+
+# @31 CA10
+admin_col_pages: "Páginas"
+
+# @31 CA10
+admin_col_missing: "Qué faltó"
+
+# @31 CA10
+admin_col_missing_count: "Temas faltantes"
+
+# @31 CA10
+admin_col_provider: "Proveedor"
+
+# @31 CA10
+admin_col_latency: "Latencia (ms)"
+
+# @31 CA10
+admin_col_error: "Error"
+
+# @31 CA10
+admin_col_page_id: "Id de la página"
+
+# @31 CA10
+admin_col_path: "Ruta"
+
+# @31 CA10
+admin_col_reason: "Motivo"
+
+# @31 CA10
+admin_col_event: "Evento"
+
+# @31 CA10
+admin_col_target: "Ruta o cuenta afectada"
