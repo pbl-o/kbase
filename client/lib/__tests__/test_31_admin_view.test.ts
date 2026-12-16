@@ -1,9 +1,9 @@
-// @31 CA1 CA3 CA4 CA5 CA6 CA7 CA8 CA9 CA10 CA11 CA14
-// Tests de la parte 1 de la vista de Admin: client/lib/admin.ts,
-// client/lib/adminTexts.ts, client/app/admin/page.tsx y client/app/AdminScreen.tsx
+// @31 CA1 CA2 CA3 CA4 CA5 CA6 CA7 CA8 CA9 CA10 CA11 CA12 CA14 CA15
+// Tests de la vista de Admin: client/lib/admin.ts, client/lib/adminTexts.ts,
+// client/app/admin/page.tsx, client/app/AdminScreen.tsx y el enlace de client/app/Header.tsx
 // (docs/plans/specs/beta-2-0/31-client-vista-admin.md).
 // Entorno node, sin red ni DOM: todos los `fetch` son dobles; datos sintéticos.
-// CA2, CA12 y CA15 son de la parte 2 (esperan a @32). CA13 es de conjunto, sin código.
+// CA2, CA12 y CA15 son de la parte 2 (al final). CA13 es de conjunto, sin código.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -18,11 +18,14 @@ import {
   fetchCoverage,
   fetchTraces,
   fetchWikiStatus,
+  headerAdminLink,
   loadAdminScreen,
   toCell,
 } from "../admin";
 import { ADMIN_TEXT_KEYS, COLUMN_TEXTS, loadAdminTexts } from "../adminTexts";
 import type { AdminTexts } from "../adminTexts";
+import { HEADER_TEXT_KEYS, loadHeaderTexts } from "../headerTexts";
+import type { MeResult, SessionState } from "../session";
 import { MessagesFormatError, parseMessagesYaml } from "../uiTexts";
 
 const here = (relative: string): string =>
@@ -30,6 +33,7 @@ const here = (relative: string): string =>
 const ADMIN_MODULE_PATH = here("../admin.ts");
 const PAGE_PATH = here("../../app/admin/page.tsx");
 const SCREEN_PATH = here("../../app/AdminScreen.tsx");
+const HEADER_PATH = here("../../app/Header.tsx");
 const MESSAGES_PATH = here("../../../server/messages/es-CL.yaml");
 
 const read = (file: string): string => readFileSync(file, "utf8");
@@ -1031,5 +1035,147 @@ describe("@31 CA11 página y pantalla", () => {
       expect(screen.includes(forbidden), forbidden).toBe(false);
     }
     expectAsciiWithoutLiterals(screen, "AdminScreen.tsx");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Parte 2: CA2, CA12 y CA15
+// ---------------------------------------------------------------------------
+
+const meOk = (roles: string[]): MeResult => ({
+  kind: "ok",
+  me: { accessId: "acc-1", roles },
+});
+
+describe("@31 CA2 headerAdminLink", () => {
+  it("test_31_ca2_header_admin_link_only_admin", () => {
+    for (const roles of [["admin"], ["user", "admin"]]) {
+      expect(headerAdminLink(meOk(roles), MARK), json(roles)).toStrictEqual({
+        href: "/admin",
+        text: MARK,
+      });
+    }
+    const hidden: SessionState[] = [
+      ...[["user"], [], ["Admin"], ["administrator"]].map(meOk),
+      { kind: "anonymous" },
+      { kind: "unavailable" },
+      { kind: "pending" },
+    ];
+    for (const state of hidden) {
+      expect(headerAdminLink(state, MARK), json(state)).toBeNull();
+    }
+  });
+});
+
+describe("@31 CA12 enlace de Admin en el encabezado", () => {
+  it("test_31_ca12_header_entry_and_text", () => {
+    const header = read(HEADER_PATH);
+    expect(count(header, "headerAdminLink(session, texts.adminLink)")).toBe(1);
+    for (const forbidden of ['"/admin"', "roles"]) {
+      expect(header.includes(forbidden), forbidden).toBe(false);
+    }
+
+    // El resultado se usa en los dos menús, directamente o con una función
+    // local que ambos llaman.
+    const link = /const (\w+) = headerAdminLink\(/.exec(header)?.[1];
+    expect(link, "resultado de headerAdminLink").toBeDefined();
+    const usesLink = (code: string): boolean =>
+      code.includes(`${link}.href`) && code.includes(`${link}.text`);
+    const helpers = [
+      ...header.matchAll(/^  function (\w+)\([\s\S]*?^  \}$/gm),
+    ].flatMap(([body, name]) => (usesLink(body) ? [name] : []));
+    const menus = [...header.matchAll(/<nav\b[\s\S]*?<\/nav>/g)].map(
+      ([menu]) => menu,
+    );
+    expect(menus.length, "menú de escritorio y móvil").toBe(2);
+    for (const menu of menus) {
+      expect(
+        usesLink(menu) || helpers.some((name) => menu.includes(`{${name}(`)),
+        menu,
+      ).toBe(true);
+    }
+
+    // Texto: propiedad, clave única con su etiqueta encima y valor exacto.
+    expect(HEADER_TEXT_KEYS.adminLink).toBe("header_admin_link");
+    const yaml = read(MESSAGES_PATH);
+    expect(loadHeaderTexts(yaml).adminLink).toBe("Administración");
+    const lines = yaml.split("\n");
+    const found = lines.flatMap((line, i) =>
+      line.startsWith("header_admin_link:") ? [i] : [],
+    );
+    expect(found.length).toBe(1);
+    expect(lines[found[0] - 1]).toBe("# @31 CA12");
+  });
+});
+
+describe("@31 CA15 una sola consulta a /v1/me", () => {
+  it("test_31_ca15_reuses_session_gate_result", async () => {
+    // Sin Admin en `me`: ninguna llamada, aunque /v1/me dijera otra cosa.
+    const closed: [MeResult, string][] = [
+      [{ kind: "anonymous" }, "redirect_login"],
+      [{ kind: "unavailable" }, "unavailable"],
+      [meOk(["user"]), "forbidden"],
+      [meOk([]), "forbidden"],
+      [meOk(["Admin"]), "forbidden"],
+    ];
+    for (const [me, kind] of closed) {
+      const { impl, calls } = adminRoutes(all(200));
+      expect(await loadAdminScreen(impl, me), json(me)).toStrictEqual({ kind });
+      expect(calls.length, json(me)).toBe(0);
+    }
+
+    // Con Admin: las cuatro rutas una vez cada una, sin /v1/me, y CA9 igual.
+    const open: [Record<Name, number>, unknown][] = [
+      [all(200), ready(all(200))],
+      [all(503), ready(all(503))],
+      [{ ...all(200), wiki: 503 }, ready({ ...all(200), wiki: 503 })],
+      [{ ...all(200), audit: 403 }, { kind: "forbidden" }],
+      [
+        { traces: 503, coverage: 503, wiki: 403, audit: 401 },
+        { kind: "redirect_login" },
+      ],
+    ];
+    for (const [statuses, expected] of open) {
+      const { impl, calls } = adminRoutes(statuses, NAMES, ["user"]);
+      expect(
+        await loadAdminScreen(impl, meOk(["admin"])),
+        json(statuses),
+      ).toStrictEqual(expected);
+      expect(calls.map((c) => c.url).sort(), json(statuses)).toStrictEqual(
+        Object.values(PATHS).sort(),
+      );
+    }
+
+    // Error de red en las cuatro: no se rechaza.
+    expect(
+      await loadAdminScreen(fakeRoutes({}).impl, meOk(["admin"])),
+    ).toStrictEqual(ready(all(503)));
+  });
+
+  it("test_31_ca15_screen_waits_while_pending", () => {
+    const screen = read(SCREEN_PATH);
+    expect(screen).toContain("useContext(MeContext)");
+    const wait = screen.indexOf('me.kind === "pending"');
+    expect(wait).toBeGreaterThan(-1);
+    expect(wait).toBeLessThan(screen.indexOf("loadAdminScreen("));
+    expect(screen).toContain("loadAdminScreen(globalThis.fetch, me)");
+    // El efecto vuelve a correr cuando `me` deja de ser `pending` (§2).
+    expect(screen).toContain("}, [me]);");
+
+    // `pending` no es un MeResult: lo verifica `tsc`; la función no se ejecuta.
+    const typeOnly = () =>
+      // @ts-expect-error @31 CA15
+      loadAdminScreen(fakeRoutes({}).impl, { kind: "pending" });
+    expect(typeOnly).toBeTypeOf("function");
+
+    const page = read(PAGE_PATH);
+    for (const required of [
+      "<SessionGate",
+      'mode="protected"',
+      "loadHeaderTexts(",
+    ]) {
+      expect(page.includes(required), required).toBe(true);
+    }
+    expect(page.includes("<Header")).toBe(false);
   });
 });

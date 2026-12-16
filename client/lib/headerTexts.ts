@@ -19,6 +19,7 @@ export const HEADER_TEXT_KEYS = {
   profileRoleAdmin: "profile_role_admin",
   profileRoleUser: "profile_role_user",
   profileRoleNone: "profile_role_none",
+  adminLink: "header_admin_link", // @31 CA12
 } as const;
 
 export type HeaderTexts = { [K in keyof typeof HEADER_TEXT_KEYS]: string };

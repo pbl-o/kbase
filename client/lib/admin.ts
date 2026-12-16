@@ -3,6 +3,7 @@
 // Pure module: every network call receives fetchImpl. The server authorizes (rule 10);
 // the role comes from /v1/me and is never sent (rule 11).
 import { fetchMe } from "./session";
+import type { MeResult, SessionState } from "./session";
 
 // @31 CA1 CA3 200 = MAX_LIMIT in server/logreader.py (D1)
 export const ADMIN_PATHS = {
@@ -70,6 +71,17 @@ export type AdminScreenModel =
     };
 
 const UNAVAILABLE = { kind: "unavailable" } as const;
+const ADMIN_ROLE = "admin";
+
+// @31 CA2 CA12 Header entry; it only shows or hides, the server authorizes (rule 10).
+export function headerAdminLink(
+  state: SessionState,
+  text: string,
+): { href: "/admin"; text: string } | null {
+  return state.kind === "ok" && state.me.roles.includes(ADMIN_ROLE)
+    ? { href: "/admin", text }
+    : null;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -197,13 +209,15 @@ export function fetchAudit(
 }
 
 // @31 CA8 CA9 Never rejects. Any 401 wins over any 403, and any 403 hides all the data.
+// @31 CA15 `me` reuses the /v1/me result of SessionGate; without it, it is requested here.
 export async function loadAdminScreen(
   fetchImpl: typeof fetch,
+  me?: MeResult,
 ): Promise<AdminScreenModel> {
-  const me = await fetchMe(fetchImpl);
-  if (me.kind === "anonymous") return { kind: "redirect_login" };
-  if (me.kind === "unavailable") return UNAVAILABLE;
-  if (!me.me.roles.includes("admin")) return { kind: "forbidden" };
+  const result = me ?? (await fetchMe(fetchImpl));
+  if (result.kind === "anonymous") return { kind: "redirect_login" };
+  if (result.kind === "unavailable") return UNAVAILABLE;
+  if (!result.me.roles.includes(ADMIN_ROLE)) return { kind: "forbidden" };
 
   const [traces, coverage, wiki, audit] = await Promise.all([
     fetchTraces(fetchImpl),

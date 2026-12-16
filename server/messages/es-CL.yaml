@@ -212,3 +212,6 @@ profile_role_user: "Usuario"
 
 # @32 CA10
 profile_role_none: "Sin rol asignado"
+
+# @31 CA12
+header_admin_link: "Administración"

@@ -126,9 +126,17 @@ def test_32_ca2_header_without_literals():
         ),
     )
 
+    # @31 CA12: el enlace de Admin solo puede nombrarse con estos símbolos exactos;
+    # en lo que queda del archivo, "admin" sigue prohibido.
+    rest = re.sub(
+        r'\bheaderAdminLink\b|\btexts\.adminLink\b|\badminLink\b|"\.\./lib/admin"',
+        "",
+        text,
+    )
+    assert "admin" not in rest.lower(), "Header.tsx contiene 'admin'"
+
     lowered = text.lower()
     for forbidden in (
-        "admin",
         "knowbase",
         "features",
         "about",

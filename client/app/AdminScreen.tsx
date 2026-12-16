@@ -1,7 +1,7 @@
 "use client";
 // @31 CA11 Read-only Admin screen: four sections of plain text tables.
 // Every visible text comes from `texts`; API values are untrusted and always rendered as text.
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import {
   AUDIT_COLUMNS,
@@ -14,6 +14,7 @@ import {
 import type { AdminScreenModel, Section } from "../lib/admin";
 import { COLUMN_TEXTS } from "../lib/adminTexts";
 import type { AdminTexts } from "../lib/adminTexts";
+import { MeContext } from "./SessionGate";
 
 const TOTAL_KEYS = ["full", "partial", "none", "error"] as const;
 const TABLE_CLASS = "w-full border-collapse text-left text-sm";
@@ -201,11 +202,13 @@ function AdminContent({
 }
 
 export default function AdminScreen({ texts }: { texts: AdminTexts }) {
+  const me = useContext(MeContext); // @31 CA15 the /v1/me result of SessionGate
   const [model, setModel] = useState<AdminScreenModel | null>(null);
 
   useEffect(() => {
+    if (me.kind === "pending") return; // @31 CA15 runs again when `me` arrives
     let cancelled = false;
-    void loadAdminScreen(globalThis.fetch).then((next) => {
+    void loadAdminScreen(globalThis.fetch, me).then((next) => {
       if (cancelled) return; // result of an unmounted screen (Strict Mode)
       setModel(next);
       if (next.kind === "redirect_login") window.location.assign("/login");
@@ -213,7 +216,7 @@ export default function AdminScreen({ texts }: { texts: AdminTexts }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [me]);
 
   return (
     <main className="mx-auto mt-10 flex max-w-7xl flex-col gap-10 p-6 text-slate-900">
