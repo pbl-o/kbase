@@ -117,6 +117,7 @@ const EXPECTED_KEYS: Record<keyof HeaderTexts, string> = {
   profileRoleAdmin: "profile_role_admin",
   profileRoleUser: "profile_role_user",
   profileRoleNone: "profile_role_none",
+  adminLink: "header_admin_link", // @31 CA12
 };
 
 // Textos centinela: `V-<clave>` para cada propiedad.

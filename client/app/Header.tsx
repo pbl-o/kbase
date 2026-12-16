@@ -3,6 +3,7 @@
 // the session (rule 10). Every visible text comes from `texts` (messages/es-CL.yaml).
 import { useState } from "react";
 import Link from "next/link";
+import { headerAdminLink } from "../lib/admin";
 import type { HeaderTexts } from "../lib/headerTexts";
 import { headerView, logout, logoutNext } from "../lib/session";
 import type { SessionState } from "../lib/session";
@@ -25,6 +26,7 @@ export default function Header({
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutFailed, setLogoutFailed] = useState(false);
   const view = headerView(session);
+  const adminLink = headerAdminLink(session, texts.adminLink); // @31 CA12
   const closeMenu = () => setIsMobileMenuOpen(false);
 
   // @32 CA3 One request per click; after a failure the person stays and can retry.
@@ -58,6 +60,11 @@ export default function Header({
         {view.profile && (
           <Link href="/profile" onClick={closeMenu} className={linkClass}>
             {texts.profileLink}
+          </Link>
+        )}
+        {adminLink !== null && (
+          <Link href={adminLink.href} onClick={closeMenu} className={linkClass}>
+            {adminLink.text}
           </Link>
         )}
         {view.login && (
