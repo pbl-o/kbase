@@ -50,7 +50,7 @@ IP = "198.51.100.1"
 T0 = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
 MSG = "texto-sintetico-credenciales"
 SENTINEL = "SENTINEL postgresql://u:p@h/db"
-D5_TEXT = "El email o la contraseña no son correctos."
+D5_TEXT = "El correo o la contraseña no son correctos."  # @32 CA11
 
 
 # --------------------------------------------------------------------------- dobles
@@ -1340,7 +1340,8 @@ def test_24_ca14_message_and_env_example():
     lines = MESSAGES_YAML.read_text(encoding="utf-8").splitlines()
     assert lines.count(line) == 1, "falta la clave exacta en es-CL.yaml"
     idx = lines.index(line)
-    assert lines[idx - 1].strip() == "# @24 CA14", lines[idx - 1]
+    above = lines[idx - 1]  # @32 CA11 la etiqueta de @24 puede ir con otras
+    assert above.lstrip().startswith("#") and "# @24 CA14" in above, above
     assert _YAML_SUBSET_LINE.match(line)
     assert load_messages(MESSAGES_YAML).get("auth_invalid_credentials") == D5_TEXT
 

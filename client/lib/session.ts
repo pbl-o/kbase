@@ -1,5 +1,6 @@
 // @27 Session state for the client: /v1/me, login, logout and the page gate
 // (docs/plans/specs/beta-2-0/27-client-login-sesion.md).
+// @32 Header entries, logout outcome and the public gate mode.
 // Pure module: no imports, no globals; every network call receives fetchImpl.
 // No user-facing text here: the screens map results to messages/es-CL.yaml keys.
 
@@ -9,6 +10,7 @@ export const MAX_PASSWORD_CHARS = 1024; // @27 CA5 = server/auth.py (@24 CA8)
 export type Me = { accessId: string; roles: string[] };
 export type MeResult =
   { kind: "ok"; me: Me } | { kind: "anonymous" } | { kind: "unavailable" };
+export type SessionState = MeResult | { kind: "pending" }; // @32 CA1
 export type LoginResult =
   | { kind: "ok" }
   | { kind: "invalid_credentials" }
@@ -16,7 +18,7 @@ export type LoginResult =
   | { kind: "unavailable" };
 export type LogoutResult = { kind: "ok" } | { kind: "unavailable" };
 export type LoginCheck = "ok" | "empty" | "too_long";
-export type GateMode = "protected" | "guest";
+export type GateMode = "protected" | "guest" | "public"; // @32 CA4 public
 export type GateDecision =
   "render" | "redirect_login" | "redirect_home" | "unavailable";
 
@@ -115,8 +117,36 @@ export async function logout(fetchImpl: typeof fetch): Promise<LogoutResult> {
   }
 }
 
-// @27 CA8 CA9 What a page does with the /v1/me result.
+// @32 CA3 What the header does after POST /v1/auth/logout.
+export function logoutNext(
+  result: LogoutResult,
+): "redirect_login" | "show_error" {
+  return result.kind === "ok" ? "redirect_login" : "show_error";
+}
+
+// @32 CA1 Header entries for a session state; it never depends on the roles.
+export function headerView(state: SessionState): {
+  brand: boolean;
+  prices: boolean;
+  more: boolean;
+  profile: boolean;
+  logout: boolean;
+  login: boolean;
+} {
+  const signedIn = state.kind === "ok";
+  return {
+    brand: true,
+    prices: true,
+    more: true,
+    profile: signedIn,
+    logout: signedIn,
+    login: !signedIn && state.kind !== "pending",
+  };
+}
+
+// @27 CA8 CA9 @32 CA4 What a page does with the /v1/me result.
 export function gateDecision(result: MeResult, mode: GateMode): GateDecision {
+  if (mode === "public") return "render";
   if (mode === "guest") {
     return result.kind === "ok" ? "redirect_home" : "render";
   }

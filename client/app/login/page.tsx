@@ -1,25 +1,25 @@
-// @27 CA9 CA12 Server page /login: reads the texts once from server/messages/es-CL.yaml.
+// @27 CA9 CA12 @32 CA5 Server page /login: reads the texts once from server/messages/es-CL.yaml.
 // With a valid session the guest gate sends the person to / (P3).
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { loadAuthTexts } from "../../lib/authTexts";
-import Header from "../Header";
+import { loadHeaderTexts } from "../../lib/headerTexts";
 import LoginScreen from "../LoginScreen";
 import SessionGate from "../SessionGate";
 
 export default function LoginPage() {
-  const authTexts = loadAuthTexts(
-    readFileSync(
-      path.join(process.cwd(), "..", "server", "messages", "es-CL.yaml"),
-      "utf8",
-    ),
+  const yaml = readFileSync(
+    path.join(process.cwd(), "..", "server", "messages", "es-CL.yaml"),
+    "utf8",
   );
+  const authTexts = loadAuthTexts(yaml);
   return (
-    <>
-      <Header />
-      <SessionGate mode="guest" unavailableText={authTexts.sessionUnavailable}>
-        <LoginScreen texts={authTexts} />
-      </SessionGate>
-    </>
+    <SessionGate
+      mode="guest"
+      unavailableText={authTexts.sessionUnavailable}
+      headerTexts={loadHeaderTexts(yaml)}
+    >
+      <LoginScreen texts={authTexts} />
+    </SessionGate>
   );
 }
