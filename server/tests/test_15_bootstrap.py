@@ -1,6 +1,6 @@
 """@15 CA1-CA10 tests for server/bootstrap.py, server/main.py and the synthetic wiki.
 
-Plan: docs/plans/specs/15-app-wiring-beta-free.md. No network: providers are
+Plan: docs/plans/specs/beta-1-0/15-app-wiring-beta-free.md. No network: providers are
 scripted doubles injected through `provider_factories`. CA9/CA10 read
 `tests/fixtures/wiki` (synthetic, read-only); everything else uses tmp_path.
 Modules under test are imported inside each test.

@@ -1,5 +1,5 @@
 // @13 CA1 CA2 CA3 CA4 CA5 CA6 CA7 CA8 CA9 CA10 CA11 CA12 CA13
-// Tests de client/lib/chat.ts (docs/plans/specs/13-chat-page-stream-logic.md).
+// Tests de client/lib/chat.ts (docs/plans/specs/beta-1-0/13-chat-page-stream-logic.md).
 // Sin red: todos los `fetch` son dobles; páginas sintéticas (ALFA, BETA).
 import { describe, expect, it, vi } from "vitest";
 import {
