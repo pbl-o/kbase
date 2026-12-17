@@ -1,6 +1,6 @@
 """Tests de @18: planes en docs/plans/specs/ y hook de aprobación con SPECS_DIR.
 
-Plan: docs/plans/specs/18-repo-layout-client-server-wiki.md.
+Plan: docs/plans/specs/beta-1-0/18-repo-layout-client-server-wiki.md.
 Solo leen archivos del repo como texto y ejecutan el hook con `bash` y un JSON
 simulado por stdin; todas las rutas de los payloads cuelgan de tmp_path. Sin red.
 Este archivo es el único exento del grep de rutas viejas (CA6).
@@ -131,7 +131,7 @@ def scanned_files() -> list[Path]:
 
 
 def test_18_ca2_plans_folder_layout():
-    """@18 CA2 docs/plans/ solo tiene METAREADME.md, _TEMPLATE.md y specs/; specs/ tiene 01–19."""
+    """@18 CA2 docs/plans/ solo tiene METAREADME.md, _TEMPLATE.md y specs/; specs/beta-1-0/ tiene 01–19."""
     require_local_doc(PLANS)  # @21 CA10
     root_entries = {p.name for p in PLANS.iterdir()}
     assert root_entries == {"METAREADME.md", "_TEMPLATE.md", "specs"}, sorted(
@@ -141,12 +141,13 @@ def test_18_ca2_plans_folder_layout():
     assert not list(PLANS.glob("[0-9][0-9]-*.md"))
 
     by_id: dict[str, list[str]] = {}
-    for p in SPECS.glob("[0-9][0-9]-*.md"):
+    first_stage = SPECS / "beta-1-0"  # @35 CA11
+    for p in first_stage.glob("[0-9][0-9]-*.md"):
         by_id.setdefault(p.name[:2], []).append(p.name)
     for plan_id in EXPECTED_PLAN_IDS:
         assert len(by_id.get(plan_id, [])) == 1, (plan_id, by_id.get(plan_id))
-    assert (SPECS / "19-client-server-wiki-layout.md").is_file()
-    assert (SPECS / "18-repo-layout-client-server-wiki.md").is_file()
+    assert (first_stage / "19-client-server-wiki-layout.md").is_file()
+    assert (first_stage / "18-repo-layout-client-server-wiki.md").is_file()
     assert not OLD_METAREADME.exists()
 
 
@@ -154,7 +155,7 @@ def test_18_ca2_plans_folder_layout():
 
 
 def test_18_ca3_metareadme_historical_note():
-    """@18 CA3 METAREADME.md tiene la nota histórica de rutas y la tabla del flujo con specs/."""
+    """@18 CA3 METAREADME.md tiene la nota histórica de rutas y la tabla del flujo con specs/mvp-0.0/."""
     require_local_doc(METAREADME)  # @21 CA10
     assert METAREADME.is_file()
     text = METAREADME.read_text(encoding="utf-8")
@@ -179,7 +180,8 @@ def test_18_ca3_metareadme_historical_note():
         for line in text.splitlines()
         if line.lstrip().startswith("|")
         and "/spec-creator" in line
-        and re.search(r"docs/plans/specs/(?:beta-2-0/)?NN-<slug>\.md", line)
+        # @35 CA11
+        and re.search(r"docs/plans/specs/mvp-0\.0/NN-<slug>\.md", line)
     ]
     assert flow_rows
 
@@ -308,24 +310,24 @@ def test_18_ca6_no_old_plan_paths():
 
 
 def test_18_ca7_meta_layer_uses_specs_dir():
-    """@18 CA7 agentes, comandos y CLAUDE.md nombran docs/plans/specs/."""
+    """@18 CA7 agentes, comandos y CLAUDE.md nombran docs/plans/specs/ y sus carpetas de etapa."""
     for name in AGENT_NAMES:
         text = (AGENTS / f"{name}.md").read_text(encoding="utf-8")
         assert "Glob docs/plans/specs/**/NN-*.md" in text, name  # @20
 
     for name in COMMAND_NAMES:
         text = (COMMANDS / f"{name}.md").read_text(encoding="utf-8")
-        assert "@docs/plans/specs/NN-*.md" in text, name
+        assert "@docs/plans/specs/beta-1-0/NN-*.md" in text, name  # @35 CA11
 
     writer = (AGENTS / "spec-writer.md").read_text(encoding="utf-8")
     assert "Glob docs/plans/specs/**/[0-9]*-*.md" in writer  # @20
-    assert "docs/plans/specs/beta-2-0/NN-<slug>.md" in writer
+    assert "docs/plans/specs/mvp-0.0/NN-<slug>.md" in writer  # @35 CA11
 
     reviewer = (AGENTS / "spec-reviewer.md").read_text(encoding="utf-8")
     assert "PLAN: <ruta real" in reviewer  # @20
 
     claude = CLAUDE_MD.read_text(encoding="utf-8")
-    plan_path = re.compile(r"docs/plans/specs/(?:beta-2-0/)?NN-<slug>\.md")  # @20
+    plan_path = re.compile(r"docs/plans/specs/mvp-0\.0/NN-<slug>\.md")  # @35 CA11
     assert plan_path.search(section(claude, "Trazabilidad por spec"))
     rule1 = [
         line

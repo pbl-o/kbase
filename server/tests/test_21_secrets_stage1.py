@@ -238,10 +238,11 @@ GITIGNORE_21 = ("docs/plans/", "docs/reports/", "docs/RISKS.md")
 
 # CA11: líneas de "Trazabilidad por spec" que no cambian.
 TRACE_LINES_KEPT = (
-    (
+    (  # @35 CA11
         "- Cada plan tiene un id de dos dígitos con numeración continua y cabecera "
-        "`Spec: @NN`. Planes nuevos: `docs/plans/specs/beta-2-0/NN-<slug>.md`; "
-        "los @01–@19 siguen en `docs/plans/specs/NN-<slug>.md`."
+        "`Spec: @NN`. Planes nuevos: `docs/plans/specs/mvp-0.0/NN-<slug>.md`; "
+        "los @01–@19 están en `docs/plans/specs/beta-1-0/NN-<slug>.md` "
+        "y los @20–@34 en `docs/plans/specs/beta-2-0/NN-<slug>.md`."
     ),
     '- Commits: prefijo `[@NN]`. `grep -rn "@NN"` debe mostrar todo lo que entrega un plan.',
     (

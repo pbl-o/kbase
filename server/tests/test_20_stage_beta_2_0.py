@@ -22,6 +22,8 @@ PLANS = ROOT / "docs" / "plans"
 SPECS = PLANS / "specs"
 STAGE = "beta-2-0"
 STAGE_DIR = SPECS / STAGE
+FIRST_STAGE = "beta-1-0"  # @35 CA11
+CURRENT_STAGE = "mvp-0.0"  # @35 CA11
 METAREADME = PLANS / "METAREADME.md"
 TEMPLATE = PLANS / "_TEMPLATE.md"
 RISKS = ROOT / "docs" / "RISKS.md"
@@ -53,11 +55,15 @@ STATE_APPROVED = "Estado: " + "aprobado"
 # Frases de ruta fijadas por el plan.
 STAGE_SLUG_PATH = "docs/plans/specs/" + STAGE + "/NN-<slug>.md"
 ROOT_SLUG_PATH = "docs/plans/specs/NN-<slug>.md"
+# @35 CA11
+FIRST_SLUG_PATH = "docs/plans/specs/" + FIRST_STAGE + "/NN-<slug>.md"
+CURRENT_SLUG_PATH = "docs/plans/specs/" + CURRENT_STAGE + "/NN-<slug>.md"
 GLOB_ANY = "Glob docs/plans/specs/**/NN-*.md"
 GLOB_OLD = "Glob docs/plans/specs/NN-*.md"
 GLOB_WRITER = "Glob docs/plans/specs/**/[0-9]*-*.md"
-REF_ROOT = "@docs/plans/specs/NN-*.md"
+REF_FIRST = "@docs/plans/specs/beta-1-0/NN-*.md"  # @35 CA11
 REF_STAGE = "@docs/plans/specs/" + STAGE + "/NN-*.md"
+REF_CURRENT = "@docs/plans/specs/" + CURRENT_STAGE + "/NN-*.md"  # @35 CA11
 FUTURE_WIKI = "wiki como servicio (próximo id libre)"
 
 
@@ -242,22 +248,24 @@ def test_20_ca3_hook_regex_any_depth_single_constant():
 
 
 def test_20_ca4_claude_md_stage():
-    """@20 CA4 CLAUDE.md nombra Beta 2.0 / pre-MVP, permite Postgres y deja fuera RAG, crossover, staging, dashboards."""
+    """@20 CA4 CLAUDE.md nombra la etapa vigente (MVP 0.0), permite Postgres y deja fuera RAG, crossover, staging, dashboards."""
     text = CLAUDE_MD.read_text(encoding="utf-8")
     first = text.splitlines()[0]
-    assert "Beta 2.0 / pre-MVP" in first, first
+    assert "MVP 0.0" in first, first  # @35 CA11
 
     ctx = section(text, "Contexto")
     assert ctx.strip()
-    for needle in ("Beta 2.0 / pre-MVP", "Postgres", "sin historial"):
+    for needle in ("MVP 0.0", "Postgres", "sin historial"):  # @35 CA11
         assert needle in ctx, needle
     for banned in ("Sin cuentas", "sin sesiones", "sin Postgres"):
         assert banned not in ctx, banned
 
     heads = headings(text)
-    assert "Fuera de alcance en la Beta 2.0" in heads, heads
+    # @35 CA11
+    assert "Fuera de alcance en el MVP 0.0" in heads, heads
+    assert "Fuera de alcance en la Beta 2.0" not in heads, heads
     assert "Fuera de alcance en la Beta" not in heads, heads
-    out = section(text, "Fuera de alcance en la Beta 2.0")
+    out = section(text, "Fuera de alcance en el MVP 0.0")  # @35 CA11
     for needle in ("RAG", "crossover", "staging", "dashboards"):
         assert needle in out, needle
     low = out.lower()
@@ -269,7 +277,7 @@ def test_20_ca4_claude_md_stage():
 
 
 def test_20_ca5_claude_md_rules_and_paths():
-    """@20 CA5 reglas de autorización y secretos, regla 1, Trazabilidad y Mapa con specs/beta-2-0/."""
+    """@20 CA5 reglas de autorización y secretos, regla 1 con mvp-0.0, Trazabilidad y Mapa con las tres carpetas."""
     text = CLAUDE_MD.read_text(encoding="utf-8")
 
     rules = section_prefix(text, "Reglas para Claude Code al desarrollar")
@@ -281,17 +289,21 @@ def test_20_ca5_claude_md_rules_and_paths():
         assert phrase in rules, phrase
     rule1 = [ln for ln in rules.splitlines() if ln.startswith("1.")]
     assert len(rule1) == 1, rule1
-    assert STAGE_SLUG_PATH in rule1[0], rule1[0]
+    assert CURRENT_SLUG_PATH in rule1[0], rule1[0]  # @35 CA11
 
     trace = section(text, "Trazabilidad por spec (@NN)")
-    assert STAGE_SLUG_PATH in trace
-    assert ROOT_SLUG_PATH in trace
+    # @35 CA11
+    for path in (FIRST_SLUG_PATH, STAGE_SLUG_PATH, CURRENT_SLUG_PATH):
+        assert path in trace, path
 
     repo_map = [
         ln for ln in section(text, "Mapa del repo").splitlines() if "docs/plans/" in ln
     ]
     assert any(
-        "specs/" + STAGE + "/" in ln and "METAREADME.md" in ln and "_TEMPLATE.md" in ln
+        # @35 CA11
+        all(f"specs/{s}/" in ln for s in (FIRST_STAGE, STAGE, CURRENT_STAGE))
+        and "METAREADME.md" in ln
+        and "_TEMPLATE.md" in ln
         for ln in repo_map
     ), repo_map
 
@@ -308,32 +320,34 @@ def test_20_ca6_agents_and_commands_glob():
 
 
 def test_20_ca6_agents_and_commands_accept_stage_path():
-    """@20 CA6 paso 1 de cada agente y regla de cada comando aceptan las rutas de raíz y de beta-2-0."""
+    """@20 CA6 paso 1 de cada agente y regla de cada comando aceptan las rutas de beta-1-0, beta-2-0 y mvp-0.0."""
     for name in AGENT_NAMES:
         step1 = resolution_step1((AGENTS / f"{name}.md").read_text(encoding="utf-8"))
-        assert REF_ROOT in step1, (name, step1)
-        assert REF_STAGE in step1, (name, step1)
+        for ref in (REF_FIRST, REF_STAGE, REF_CURRENT):  # @35 CA11
+            assert ref in step1, (name, ref, step1)
 
     for name in COMMAND_NAMES:
         text = (COMMANDS / f"{name}.md").read_text(encoding="utf-8")
-        assert REF_ROOT in text, name
-        assert REF_STAGE in text, name
+        for ref in (REF_FIRST, REF_STAGE, REF_CURRENT):  # @35 CA11
+            assert ref in text, (name, ref)
 
 
 # --------------------------------------------------------------------------- CA7
 
 
 def test_20_ca7_spec_writer_and_reviewer():
-    """@20 CA7 spec-writer crea planes nuevos en beta-2-0 y spec-reviewer usa la ruta real y la etapa vigente."""
+    """@20 CA7 spec-writer crea planes nuevos en mvp-0.0 y spec-reviewer usa la ruta real y la etapa vigente."""
     writer = (AGENTS / "spec-writer.md").read_text(encoding="utf-8")
     assert GLOB_WRITER in writer
-    assert "se crea en docs/plans/specs/" + STAGE + "/" in writer
+    assert "se crea en docs/plans/specs/" + CURRENT_STAGE + "/" in writer  # @35 CA11
 
     lines = writer.splitlines()
     header = [ln for ln in lines if "Cabecera" in ln and "Spec: @NN" in ln]
-    assert header and any(STAGE_SLUG_PATH in ln for ln in header), header
+    # @35 CA11
+    assert header and any(CURRENT_SLUG_PATH in ln for ln in header), header
     out = [ln for ln in lines if ln.startswith("SPEC: @NN") and "PLAN:" in ln]
-    assert out and any("PLAN: " + STAGE_SLUG_PATH in ln for ln in out), out
+    # @35 CA11
+    assert out and any("PLAN: " + CURRENT_SLUG_PATH in ln for ln in out), out
     scope = [ln for ln in lines if "**Alcance:**" in ln]
     assert len(scope) == 1, scope
     assert "cuentas, sesiones, Postgres" not in scope[0], scope[0]
@@ -349,7 +363,7 @@ def test_20_ca7_spec_writer_and_reviewer():
 
 
 def test_20_ca8_metareadme_and_template():
-    """@20 CA8 METAREADME tiene Carpetas de etapa y flujo con beta-2-0; nota histórica intacta; plantilla línea 2."""
+    """@20 CA8 METAREADME tiene Carpetas de etapa y flujo con mvp-0.0; nota histórica intacta; plantilla línea 2."""
     require_local_doc(METAREADME)  # @21 CA10
     require_local_doc(TEMPLATE)  # @21 CA10
     text = METAREADME.read_text(encoding="utf-8")
@@ -363,7 +377,7 @@ def test_20_ca8_metareadme_and_template():
         for ln in text.splitlines()
         if ln.lstrip().startswith("|") and "/spec-creator" in ln
     ]
-    assert any(STAGE_SLUG_PATH in ln for ln in flow), flow
+    assert any(CURRENT_SLUG_PATH in ln for ln in flow), flow  # @35 CA11
 
     # Nota histórica sin cambios (rutas viejas armadas por partes).
     assert "Nota histórica de rutas" in headings(text)
@@ -377,7 +391,7 @@ def test_20_ca8_metareadme_and_template():
     assert 'SPECS_DIR = "docs/plans/specs"' in note
 
     line2 = TEMPLATE.read_text(encoding="utf-8").splitlines()[1]
-    assert STAGE_SLUG_PATH in line2, line2
+    assert CURRENT_SLUG_PATH in line2, line2  # @35 CA11
 
 
 # --------------------------------------------------------------------------- CA9

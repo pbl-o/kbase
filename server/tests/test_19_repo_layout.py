@@ -1,6 +1,6 @@
 """Tests de @19: reestructura del repo en client/ + server/ + wiki/.
 
-Plan: docs/plans/specs/19-client-server-wiki-layout.md.
+Plan: docs/plans/specs/beta-1-0/19-client-server-wiki-layout.md.
 Este archivo se escribe antes del movimiento (en `tests/`) y lo mueve la
 implementación con `git mv tests server/tests`; por eso ROOT = parents[2].
 Sin red: el proveedor gemini_free es un doble inyectado por `provider_factories`
