@@ -52,24 +52,29 @@ ENV_TARGETS = {
     "create-user",
 }  # @23 CA7 @26 CA8
 
-# CA4: cabeceras y recetas congeladas (estado al aprobar @21).
+# CA4: cabeceras y recetas congeladas (estado al aprobar @21; @36 CA7 suma el studio).
 FROZEN_TARGETS = {
     "test": (
-        "test: # @01 CA4 @13 CA14 @19 CA7",
+        "test: # @01 CA4 @13 CA14 @19 CA7 @36 CA7",
         (
             (
                 "\t@if [ -d server/tests ] && ls server/tests/test_*.py >/dev/null 2>&1; "
                 "then cd server && uv run pytest -q -c pyproject.toml --rootdir=. tests; "
                 'else echo "sin tests todavía"; fi'
             ),
+            "\tcd studio && uv run pytest -q -c pyproject.toml --rootdir=. tests",
             "\tcd client && pnpm exec vitest run",
         ),
     ),
     "lint": (
-        "lint: # @01 CA5 @02 CA6 @19 CA7",
+        "lint: # @01 CA5 @02 CA6 @19 CA7 @36 CA7",
         (
             (
                 "\tcd server && uv run ruff check --config pyproject.toml . "
+                "&& uv run ruff format --check --config pyproject.toml ."
+            ),
+            (
+                "\tcd studio && uv run ruff check --config pyproject.toml . "
                 "&& uv run ruff format --check --config pyproject.toml ."
             ),
             "\tcd client && pnpm run format:check && pnpm run typecheck",

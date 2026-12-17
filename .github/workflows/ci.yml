@@ -28,6 +28,8 @@ jobs:
       - name: api deps
         run: uv sync --locked
         working-directory: server
+      - name: studio deps # @36 CA7
+        run: uv sync --locked --project studio
       - name: web deps
         run: pnpm install --frozen-lockfile
       - name: lint

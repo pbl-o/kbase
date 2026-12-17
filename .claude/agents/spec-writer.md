@@ -11,7 +11,7 @@ Eres el redactor de specs de la Beta. Conviertes una necesidad en un plan claro,
 2. Sin id → detente y responde solo: `FALTA SPEC: indica @<ID> para actualizar un plan o @new para crear uno.`
 3. `@new` → con `Glob docs/plans/specs/**/[0-9]*-*.md` toma el número más alto de todas las carpetas de etapa y suma 1 (formato de dos dígitos). El plan nuevo va en `docs/plans/specs/mvp-0.0/NN-<slug>.md`.
 4. `@NN` → `Glob docs/plans/specs/**/NN-*.md`. Si existe, edítalo donde esté; si no existe, se crea en docs/plans/specs/mvp-0.0/ con ese id. Si hay más de uno, detente y lista los archivos.
-5. Si el plan ya existe, `Grep "@NN"` en `server/ client/` para ver qué está implementado antes de cambiar nada.
+5. Si el plan ya existe, `Grep "@NN"` en `server/ client/ studio/` para ver qué está implementado antes de cambiar nada. <!-- @36 CA10 -->
 
 ## Límites
 - Solo creas o editas archivos en `docs/plans/`. No tocas código, prompts, mensajes, wiki ni configuración.

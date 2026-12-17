@@ -5,12 +5,14 @@
 ## Contexto
 - Monorepo `beta/`: `client/` (Next.js), `server/` (FastAPI) y Postgres, hoy en local. El destino es Docker Compose sobre un VPS de Hostinger, con `caddy` y `ollama` opcional. La wiki (`wiki/`) es una unidad aparte de la que la app se sirve.
 - Objetivo: la APP responde solo con contenido de `wiki/`; si no hay cobertura, devuelve el mensaje fijo y registra el vacío en `server/logs/gaps.jsonl`.
-- [MVP 0.0] Etapa MVP 0.0: se permiten cuentas, roles (Admin y User; `functional` llega con su propia spec), sesiones y Postgres (diseño en `docs/reports/2026-12-07-plan-sesiones-roles.md`; secretos en `docs/reports/2026-12-07-secretos-estrategia.md`), y el wiki studio, una página web para generar la wiki desde Excel. Sigue sin historial de chat (planificado para después) y sin RAG. El despliegue va al final de la etapa.
-- [MVP 0.0] El futuro wiki studio será el único proceso que puede escribir en el almacén de la wiki; la API del chat sigue en solo lectura.
+- [MVP 0.0] Etapa MVP 0.0: se permiten cuentas, roles de la app (solo Admin y User), sesiones y Postgres (diseño en `docs/reports/2026-12-07-plan-sesiones-roles.md`; secretos en `docs/reports/2026-12-07-secretos-estrategia.md`), y el wiki studio como unidad encapsulada. Sigue sin historial de chat (planificado para después) y sin RAG. El despliegue va al final de la etapa. <!-- @36 CA1 -->
+- [MVP 0.0] El wiki studio es el único proceso que puede escribir en el almacén de la wiki y nunca escribe en la app: la app descarga la wiki terminada desde un endpoint de solo lectura del studio, y la API del chat sigue en solo lectura. <!-- @36 CA1 -->
+- [MVP 0.0] El wiki studio vive en `studio/`, con dependencias, tests, textos, prompts, cuentas y roles propios (`functional` y `admin`). No importa nada de `server/` ni de `client/`, ni ellos de `studio/`. Aquí se desarrolla solo con contenido ficticio y, al terminar, se entrega al repo privado de la wiki (estrategia en `docs/reports/2026-12-17-estrategia-studio-encapsulado.md`). <!-- @36 CA1 -->
 
 ## Mapa del repo
 - `client/` Next.js: página de chat; lee los textos de `server/messages/es-CL.yaml`
 - `server/` FastAPI y dueño de los recursos compartidos: `server/main.py` endpoint `POST /chat/stream` · `server/gateway.py` + `server/chains.yaml` · `server/navigator.py` · `server/coverage.py` · `server/gaplog.py`
+- `studio/` wiki studio encapsulado: `studio/wiki_studio/roles.py` roles y capacidades · `studio/tests/` tests propios · `studio/CLAUDE.md` reglas propias <!-- @36 CA1 -->
 - `server/prompts/` textos de prompt de la app (Markdown) · `server/messages/es-CL.yaml` textos que ve el usuario
 - `server/logs/` trazas y vacíos (solo los escribe la API) · `server/eval/` preguntas, línea base y resultados · `server/tests/` pytest y wiki sintética (`server/tests/fixtures/wiki`)
 - `wiki/` contenido, solo lectura para la API del chat: `wiki/demo/` (ficticia), `wiki/demo-source/`, `wiki/official/` (local, no versionada; ver `wiki/README.md`)
@@ -40,7 +42,7 @@
 
 ## Reglas para Claude Code al desarrollar
 1. Tarea no trivial: el plan lo redacta `/spec-creator @new` en `docs/plans/specs/mvp-0.0/NN-<slug>.md` con `docs/plans/_TEMPLATE.md`, y lo revisa `/spec-reviewer @NN`. No escribir código hasta que una persona cambie el estado a `aprobado`.
-2. Toda llamada a un modelo en el código de la app pasa por `server/gateway.py`. Nunca importar SDKs de proveedores fuera de `server/providers/`.
+2. Toda llamada a un modelo en el código de la app pasa por `server/gateway.py`. Nunca importar SDKs de proveedores fuera de `server/providers/`. Excepción: dentro de `studio/`, toda llamada a un modelo pasa por el gateway propio del studio, que llega en una spec posterior; hasta entonces, `studio/` no llama a ningún modelo. <!-- @36 CA2 -->
 3. Los tests nunca llaman a proveedores reales ni a la red; usan dobles del gateway y wikis sintéticas en `tmp_path`.
 4. La decisión responder / "sin respuesta" vive en `server/coverage.py`, no en un prompt.
 5. Los prompts de la app deben obligar a responder solo con las páginas leídas y a citarlas (ver skill `citation-guard`).

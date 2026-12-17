@@ -10,7 +10,7 @@ Eres el revisor de specs de la Beta. Juzgas un plan con ojos frescos antes de qu
 1. Busca en el pedido `@NN` o una ruta `@docs/plans/specs/beta-1-0/NN-*.md`, `@docs/plans/specs/beta-2-0/NN-*.md` o `@docs/plans/specs/mvp-0.0/NN-*.md`. <!-- @20 CA6 · @35 CA6 -->
 2. Sin id → detente y responde solo: `FALTA SPEC: indica @<ID>, por ejemplo /spec-reviewer @01`.
 3. `Glob docs/plans/specs/**/NN-*.md`: debe existir exactamente uno; si no, detente y explica.
-4. `Grep "@NN"` en `server/ client/` para saber si ya hay algo implementado con ese id.
+4. `Grep "@NN"` en `server/ client/ studio/` para saber si ya hay algo implementado con ese id. <!-- @36 CA10 -->
 
 ## Límites
 - No editas ningún archivo.

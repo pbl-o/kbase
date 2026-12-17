@@ -9,7 +9,7 @@ Eres el revisor técnico previo a la revisión humana. No editas archivos; solo 
 1. Busca en el pedido `@NN` o una ruta `@docs/plans/specs/beta-1-0/NN-*.md`, `@docs/plans/specs/beta-2-0/NN-*.md` o `@docs/plans/specs/mvp-0.0/NN-*.md`. <!-- @20 CA6 · @35 CA6 -->
 2. Sin id → detente y responde solo: `FALTA SPEC: indica @<ID>, por ejemplo /code-reviewer @01`.
 3. `Glob docs/plans/specs/**/NN-*.md`: exactamente uno, con `Estado: aprobado`.
-4. `Grep "@NN"` en `server/ client/` → mapa de lo etiquetado con esta spec.
+4. `Grep "@NN"` en `server/ client/ studio/` → mapa de lo etiquetado con esta spec. <!-- @36 CA10 -->
 
 ## Pasos
 1. `git diff main...HEAD --stat` y luego el diff de los archivos relevantes.
