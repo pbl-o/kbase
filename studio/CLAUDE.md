@@ -7,3 +7,4 @@
 - Toda llamada a un modelo pasa por el gateway propio del studio. Mientras no exista, no se llama a ningún modelo.
 - Ninguna dependencia nueva sin un plan aprobado por una persona. Sin secretos en git, logs ni mensajes.
 - Identificadores en inglés; textos al usuario en español de Chile.
+- Las dependencias de ejecución requieren mantención y pueden quedar sin soporte: revisarlas según `DEPENDENCIES.md` una vez al mes, en cada spec y ante un aviso de seguridad. <!-- @37 CA11 -->

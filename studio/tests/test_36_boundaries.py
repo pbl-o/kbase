@@ -25,6 +25,9 @@ EXCLUDED_DIRS = {
 }
 ALLOWED = frozenset(sys.stdlib_module_names) | {"wiki_studio"}
 ALLOWED_IN_TESTS = ALLOWED | {"pytest"}
+# @37 CA12 el motor de Excel es el único archivo que puede importar openpyxl
+ENGINE = "wiki_studio/xlsx_engine.py"
+ALLOWED_BY_FILE = {ENGINE: ALLOWED | {"openpyxl"}}
 
 
 def python_files() -> list[str]:
@@ -59,7 +62,8 @@ def test_36_ca4_studio_imports_only_allowed():
 
     offenders: dict[str, set[str]] = {}
     for rel in files:
-        allowed = ALLOWED_IN_TESTS if rel.startswith("tests/") else ALLOWED
+        default = ALLOWED_IN_TESTS if rel.startswith("tests/") else ALLOWED
+        allowed = ALLOWED_BY_FILE.get(rel, default)
         found = foreign_imports((STUDIO / rel).read_text(encoding="utf-8"), allowed)
         if found:
             offenders[rel] = found
@@ -94,3 +98,33 @@ def test_36_ca6_network_blocked():
             with pytest.raises(RuntimeError) as blocked:
                 attempt()
             assert str(blocked.value) == "network blocked in tests"
+
+
+def test_37_ca12_openpyxl_only_in_engine():
+    """@37 CA12 openpyxl solo en wiki_studio/xlsx_engine.py, ni en los tests; el código no nombra el tema."""
+    assert ALLOWED_BY_FILE == {ENGINE: ALLOWED | {"openpyxl"}}
+    files = python_files()
+    for expected in (
+        ENGINE,
+        "wiki_studio/xlsx_reader.py",
+        "wiki_studio/xlsx_worker.py",
+    ):
+        assert expected in files, files
+
+    importers = {
+        rel
+        for rel in files
+        if "openpyxl"
+        in foreign_imports((STUDIO / rel).read_text(encoding="utf-8"), ALLOWED)
+    }
+    assert importers == {ENGINE}
+    assert foreign_imports("import openpyxl\n", ALLOWED_IN_TESTS) == {"openpyxl"}
+    assert foreign_imports("from openpyxl import load_workbook\n", ALLOWED) == {
+        "openpyxl"
+    }
+
+    for rel in files:
+        if rel.startswith("wiki_studio/"):
+            source = (STUDIO / rel).read_text(encoding="utf-8").lower()
+            for word in ("gato", "felin", "raza"):
+                assert word not in source, (rel, word)

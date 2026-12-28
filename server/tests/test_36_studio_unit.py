@@ -71,7 +71,10 @@ STUDIO_FILES = (
 STUDIO_IGNORED = (".venv/", "__pycache__/", ".ruff_cache/", ".pytest_cache/", ".env")
 LOCKED_PACKAGES = (
     "colorama",
+    "defusedxml",  # @37 CA11
+    "et-xmlfile",  # @37 CA11
     "iniconfig",
+    "openpyxl",  # @37 CA11
     "packaging",
     "pluggy",
     "pygments",
@@ -209,7 +212,7 @@ def test_36_ca3_skeleton_policy_and_lock():
     project = tomllib.loads(read(STUDIO / "pyproject.toml"))
     server = tomllib.loads(read(ROOT / "server" / "pyproject.toml"))
     assert project["project"]["name"] == "wiki-studio"
-    assert project["project"]["dependencies"] == []
+    assert project["project"]["dependencies"] == ["defusedxml", "openpyxl"]  # @37 CA11
     assert project["dependency-groups"] == {"dev": ["pytest", "ruff"]}
     assert project["project"]["requires-python"] == server["project"]["requires-python"]
     assert project["tool"]["uv"] == server["tool"]["uv"]
